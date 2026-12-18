@@ -95,17 +95,24 @@ async function submit(e: FormEvent<HTMLFormElement>) {
     btn.removeAttribute("disabled");
   }
 }
+const demo = new URLSearchParams(location.search).get("test") === "1";
 function Home() {
+  const [done, finish] = useState(false);
   const [info, set] = useState<Info>(),
     [ids, choose] = useState<number[]>([]),
     [error, fail] = useState(false);
   useEffect(() => {
+    if (demo) {
+      set({ open: true, phone: "", receiver: "", venue: "" });
+      return;
+    }
     api("event")
       .then(set)
       .catch(() => fail(true));
   }, []);
   return (
     <>
+      {demo && <aside>ТЕСТ · БЕЗ ОПЛАТЫ И СОХРАНЕНИЯ</aside>}
       <header>
         <b>
           QFG<span>//</span>CRIT
@@ -145,84 +152,143 @@ function Home() {
         <section id="join">
           <small>02 / РЕГИСТРАЦИЯ</small>
           <h2>ДИСЦИПЛИНЫ</h2>
-          <p>FGFS и трекстенд — 3 000 ₸ за одну или обе дисциплины. Вместе с критериумом — 7 000 ₸.</p>
-          <form onSubmit={submit}>
-            {races.map((r, i) => (
-              <label className="line" key={r}>
-                <input
-                  type="checkbox"
-                  name="race"
-                  value={i}
-                  checked={ids.includes(i)}
-                  onChange={(e) =>
-                    choose(
-                      e.target.checked
-                        ? [...ids.filter((j) => j > 1 || i > 1), i]
-                        : ids.filter((j) => j !== i),
-                    )
-                  }
-                />
-                {r}
-                <strong>{money(fee(i))}</strong>
-              </label>
-            ))}
-            {!info?.open ? (
+          <p>
+            FGFS и трекстенд — 3 000 ₸ за одну или обе дисциплины. Вместе с
+            критериумом — 7 000 ₸.
+          </p>
+          {demo && (
+            <p>
+              Тестовая регистрация. Используй вымышленные данные и любой
+              тестовый скриншот. Данные останутся на устройстве.
+            </p>
+          )}
+          {done ? (
+            <div role="status">
+              <h2>Тест пройден</h2>
               <p>
-                {error
-                  ? "Ошибка загрузки. Обновите страницу."
-                  : info
-                    ? "Регистрация закрыта"
-                    : "Загрузка…"}
+                {ids.map((i) => races[i]).join(", ")} · {money(total(ids))}
               </p>
-            ) : ids.length === 0 ? (
-              <p>Выберите одну или несколько дисциплин</p>
-            ) : (
-              <>
-                <label>
-                  Имя и фамилия
-                  <input name="name" required minLength={2} maxLength={90} />
-                </label>
-                <label>
-                  Телефон
+              <p>
+                В реальной регистрации заявка ушла бы на проверку. Сейчас ничего
+                не отправлено.
+              </p>
+              <button
+                onClick={() => {
+                  choose([]);
+                  finish(false);
+                }}
+              >
+                Повторить тест
+              </button>
+            </div>
+          ) : (
+            <form
+              onSubmit={
+                demo
+                  ? (e) => {
+                      e.preventDefault();
+                      const file = new FormData(e.currentTarget).get("receipt");
+                      if (
+                        !(file instanceof File) ||
+                        file.size > 5242880 ||
+                        ![
+                          "image/jpeg",
+                          "image/png",
+                          "application/pdf",
+                        ].includes(file.type)
+                      )
+                        return alert("Выберите JPG, PNG или PDF до 5 МБ");
+                      finish(true);
+                      document.getElementById("join")?.scrollIntoView();
+                    }
+                  : submit
+              }
+            >
+              {races.map((r, i) => (
+                <label className="line" key={r}>
                   <input
-                    type="tel"
-                    name="phone"
-                    placeholder="+7 700 000 00 00"
-                    required
-                    pattern="[+]?[78]( *[0-9]){10}"
+                    type="checkbox"
+                    name="race"
+                    value={i}
+                    checked={ids.includes(i)}
+                    onChange={(e) =>
+                      choose(
+                        e.target.checked
+                          ? [...ids.filter((j) => j > 1 || i > 1), i]
+                          : ids.filter((j) => j !== i),
+                      )
+                    }
                   />
+                  {r}
+                  <strong>{money(fee(i))}</strong>
                 </label>
-                <label>
-                  Команда (необязательно)
-                  <input name="team" maxLength={80} />
-                </label>
-                <h2>К ОПЛАТЕ　{money(total(ids))}</h2>
-                <p>Перевод Kaspi · {info.receiver}</p>
-                <strong>{info.phone}</strong>{" "}
-                <button
-                  className="link"
-                  type="button"
-                  onClick={() =>
-                    navigator.clipboard
-                      .writeText(info.phone)
-                      .then(() => alert("Скопировано"))
-                  }
-                >
-                  Копировать
-                </button>
+              ))}
+              {!info?.open ? (
                 <p>
-                  Проверьте получателя, переведите сумму и приложите чек.
-                  Организатор проверит поступление вручную.
+                  {error
+                    ? "Ошибка загрузки. Обновите страницу."
+                    : info
+                      ? "Регистрация закрыта"
+                      : "Загрузка…"}
                 </p>
-                <label>
-                  <input type="checkbox" name="agree" required />
-                  Согласен на обработку данных и чека организаторами для
-                  регистрации и сверки оплаты
-                </label>
-                <Upload />
-              </>
-            )}
-          </form>
+              ) : ids.length === 0 ? (
+                <p>Выберите одну или несколько дисциплин</p>
+              ) : (
+                <>
+                  <label>
+                    Имя и фамилия
+                    <input name="name" required minLength={2} maxLength={90} />
+                  </label>
+                  <label>
+                    Телефон
+                    <input
+                      type="tel"
+                      name="phone"
+                      placeholder="+7 700 000 00 00"
+                      required
+                      pattern="[+]?[78]( *[0-9]){10}"
+                    />
+                  </label>
+                  <label>
+                    Команда (необязательно)
+                    <input name="team" maxLength={80} />
+                  </label>
+                  <h2>
+                    {demo ? "СУММА" : "К ОПЛАТЕ"}　{money(total(ids))}
+                  </h2>
+                  {demo ? (
+                    <p>Не переводи деньги. Вместо чека выбери тестовый файл.</p>
+                  ) : (
+                    <>
+                      <p>Перевод Kaspi · {info.receiver}</p>
+                      <strong>{info.phone}</strong>{" "}
+                      <button
+                        className="link"
+                        type="button"
+                        onClick={() =>
+                          navigator.clipboard
+                            .writeText(info.phone)
+                            .then(() => alert("Скопировано"))
+                        }
+                      >
+                        Копировать
+                      </button>
+                      <p>
+                        Проверьте получателя, переведите сумму и приложите чек.
+                        Организатор проверит поступление вручную.
+                      </p>
+                    </>
+                  )}
+                  <label>
+                    <input type="checkbox" name="agree" required />
+                    Согласен на обработку данных и чека организаторами для
+                    регистрации и сверки оплаты
+                  </label>
+                  <Upload />
+                </>
+              )}
+            </form>
+          )}
         </section>
       </main>
     </>
