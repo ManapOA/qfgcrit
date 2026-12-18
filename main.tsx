@@ -95,17 +95,13 @@ async function submit(e: FormEvent<HTMLFormElement>) {
     btn.removeAttribute("disabled");
   }
 }
-const demo = new URLSearchParams(location.search).get("test") === "1";
 function Home() {
   const [done, finish] = useState(false);
   const [info, set] = useState<Info>(),
     [ids, choose] = useState<number[]>([]),
     [error, fail] = useState(false);
+  const demo = info?.open === false;
   useEffect(() => {
-    if (demo) {
-      set({ open: true, phone: "", receiver: "", venue: "" });
-      return;
-    }
     api("event")
       .then(set)
       .catch(() => fail(true));
@@ -130,7 +126,11 @@ function Home() {
           <h2>10 ЯНВАРЯ　/　2027</h2>
           <p>Крытый паркинг · {info?.venue || "Место и время объявим позже"}</p>
           <a className="btn" href="#join">
-            {info?.open ? "Зарегистрироваться" : "Условия участия"}
+            {demo
+              ? "Попробовать регистрацию"
+              : info?.open
+                ? "Зарегистрироваться"
+                : "Условия участия"}
           </a>
         </article>
       </section>
@@ -158,8 +158,8 @@ function Home() {
           </p>
           {demo && (
             <p>
-              Тестовая регистрация. Используй вымышленные данные и любой
-              тестовый скриншот. Данные останутся на устройстве.
+              Приём заявок закрыт. Для теста используй вымышленные данные и
+              любой тестовый скриншот. Данные останутся на устройстве.
             </p>
           )}
           {done ? (
@@ -223,13 +223,9 @@ function Home() {
                   <strong>{money(fee(i))}</strong>
                 </label>
               ))}
-              {!info?.open ? (
+              {!info ? (
                 <p>
-                  {error
-                    ? "Ошибка загрузки. Обновите страницу."
-                    : info
-                      ? "Регистрация закрыта"
-                      : "Загрузка…"}
+                  {error ? "Ошибка загрузки. Обновите страницу." : "Загрузка…"}
                 </p>
               ) : ids.length === 0 ? (
                 <p>Выберите одну или несколько дисциплин</p>
