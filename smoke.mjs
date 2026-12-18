@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { total } from "./races.ts";
 assert.equal(total([0, 2]), 7000);
-assert.equal(total([1, 2, 3]), 10000);
+assert.equal(total([1, 2, 3]), 7000);
+assert.equal(total([2, 3]), 3000);
+assert.equal(total([2]), 3000);
+assert.equal(total([0]), 4000);
 assert.equal(total([3]), 3000);
 const url = "http://127.0.0.1:8787/api/";
 for (const path of ["admin/list", "admin/file/1"]) {

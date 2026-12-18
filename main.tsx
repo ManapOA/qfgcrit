@@ -145,6 +145,7 @@ function Home() {
         <section id="join">
           <small>02 / РЕГИСТРАЦИЯ</small>
           <h2>ДИСЦИПЛИНЫ</h2>
+          <p>FGFS и трекстенд — 3 000 ₸ за одну или обе дисциплины. Вместе с критериумом — 7 000 ₸.</p>
           <form onSubmit={submit}>
             {races.map((r, i) => (
               <label className="line" key={r}>
