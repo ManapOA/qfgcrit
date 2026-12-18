@@ -96,11 +96,10 @@ async function submit(e: FormEvent<HTMLFormElement>) {
   }
 }
 function Home() {
-  const [done, finish] = useState(false);
   const [info, set] = useState<Info>(),
     [ids, choose] = useState<number[]>([]),
     [error, fail] = useState(false);
-  const demo = info?.open === false;
+
   useEffect(() => {
     api("event")
       .then(set)
@@ -108,7 +107,6 @@ function Home() {
   }, []);
   return (
     <>
-      {demo && <aside>ТЕСТ · БЕЗ ОПЛАТЫ И СОХРАНЕНИЯ</aside>}
       <header>
         <b>
           QFG<span>//</span>CRIT
@@ -126,11 +124,7 @@ function Home() {
           <h2>10 ЯНВАРЯ　/　2027</h2>
           <p>Крытый паркинг · {info?.venue || "Место и время объявим позже"}</p>
           <a className="btn" href="#join">
-            {demo
-              ? "Попробовать регистрацию"
-              : info?.open
-                ? "Зарегистрироваться"
-                : "Условия участия"}
+            {info?.open ? "Зарегистрироваться" : "Условия участия"}
           </a>
         </article>
       </section>
@@ -156,142 +150,98 @@ function Home() {
             FGFS и трекстенд — 3 000 ₸ за одну или обе дисциплины. Вместе с
             критериумом — 7 000 ₸.
           </p>
-          {demo && (
-            <p>
-              Приём заявок закрыт. Для теста используй вымышленные данные и
-              любой тестовый скриншот. Данные останутся на устройстве.
-            </p>
-          )}
-          {done ? (
-            <div role="status">
-              <h2>Тест пройден</h2>
+          <form onSubmit={submit}>
+            {races.map((r, i) => (
+              <label className="line" key={r}>
+                <input
+                  type="checkbox"
+                  name="race"
+                  value={i}
+                  checked={ids.includes(i)}
+                  onChange={(e) =>
+                    choose(
+                      e.target.checked
+                        ? [...ids.filter((j) => j > 1 || i > 1), i]
+                        : ids.filter((j) => j !== i),
+                    )
+                  }
+                />
+                {r}
+                <strong>{money(fee(i))}</strong>
+              </label>
+            ))}
+            {!info ? (
               <p>
-                {ids.map((i) => races[i]).join(", ")} · {money(total(ids))}
+                {error ? "Ошибка загрузки. Обновите страницу." : "Загрузка…"}
               </p>
-              <p>
-                В реальной регистрации заявка ушла бы на проверку. Сейчас ничего
-                не отправлено.
-              </p>
-              <button
-                onClick={() => {
-                  choose([]);
-                  finish(false);
-                }}
-              >
-                Повторить тест
-              </button>
-            </div>
-          ) : (
-            <form
-              onSubmit={
-                demo
-                  ? (e) => {
-                      e.preventDefault();
-                      const file = new FormData(e.currentTarget).get("receipt");
-                      if (
-                        !(file instanceof File) ||
-                        file.size > 5242880 ||
-                        ![
-                          "image/jpeg",
-                          "image/png",
-                          "application/pdf",
-                        ].includes(file.type)
-                      )
-                        return alert("Выберите JPG, PNG или PDF до 5 МБ");
-                      finish(true);
-                      document.getElementById("join")?.scrollIntoView();
-                    }
-                  : submit
-              }
-            >
-              {races.map((r, i) => (
-                <label className="line" key={r}>
-                  <input
-                    type="checkbox"
-                    name="race"
-                    value={i}
-                    checked={ids.includes(i)}
-                    onChange={(e) =>
-                      choose(
-                        e.target.checked
-                          ? [...ids.filter((j) => j > 1 || i > 1), i]
-                          : ids.filter((j) => j !== i),
-                      )
-                    }
-                  />
-                  {r}
-                  <strong>{money(fee(i))}</strong>
+            ) : !info.open ? (
+              <p>Регистрация закрыта</p>
+            ) : ids.length === 0 ? (
+              <p>Выберите одну или несколько дисциплин</p>
+            ) : (
+              <>
+                <div className="payment">
+                  <small>РЕКВИЗИТЫ ДЛЯ ПЕРЕВОДА · KASPI</small>
+                  <h2 aria-live="polite">{money(total(ids))}</h2>
+                  {!info.phone || info.phone === "TEST" ? (
+                    <>
+                      <p>Номер карты получателя</p>
+                      <strong className="digits">•••• •••• •••• ••••</strong>
+                      <p>
+                        Реквизиты появятся позже. Пока ничего не переводи.
+                        Заявка и файл сохранятся. Для проверки приложи любое
+                        изображение без личных данных.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p>Получатель · {info.receiver}</p>
+                      <strong>{info.phone}</strong>{" "}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigator.clipboard
+                            .writeText(info.phone)
+                            .then(() => alert("Скопировано"))
+                        }
+                      >
+                        Копировать
+                      </button>
+                      <p>
+                        Проверь получателя и сумму перед переводом. Прикрепи чек
+                        в анкете ниже.
+                      </p>
+                    </>
+                  )}
+                </div>
+                <h3>Анкета участника</h3>
+                <label>
+                  Имя и фамилия
+                  <input name="name" required minLength={2} maxLength={90} />
                 </label>
-              ))}
-              {!info ? (
-                <p>
-                  {error ? "Ошибка загрузки. Обновите страницу." : "Загрузка…"}
-                </p>
-              ) : ids.length === 0 ? (
-                <p>Выберите одну или несколько дисциплин</p>
-              ) : (
-                <>
-                  <div className="payment">
-                    <small>РЕКВИЗИТЫ ДЛЯ ПЕРЕВОДА · KASPI</small>
-                    <h2 aria-live="polite">{money(total(ids))}</h2>
-                    {demo || info.phone === "TEST" ? (
-                      <>
-                        <p>Номер карты получателя</p>
-                        <strong className="digits">•••• •••• •••• ••••</strong>
-                        <p>
-                          Реквизиты появятся позже. Пока ничего не переводи.
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <p>Получатель · {info.receiver}</p>
-                        <strong>{info.phone}</strong>{" "}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            navigator.clipboard
-                              .writeText(info.phone)
-                              .then(() => alert("Скопировано"))
-                          }
-                        >
-                          Копировать
-                        </button>
-                        <p>
-                          Проверь получателя и сумму перед переводом. Прикрепи
-                          чек в анкете ниже.
-                        </p>
-                      </>
-                    )}
-                  </div>
-                  <h3>Анкета участника</h3>
-                  <label>
-                    Имя и фамилия
-                    <input name="name" required minLength={2} maxLength={90} />
-                  </label>
-                  <label>
-                    Телефон
-                    <input
-                      type="tel"
-                      name="phone"
-                      placeholder="+7 700 000 00 00"
-                      required
-                      pattern="[+]?[78]( *[0-9]){10}"
-                    />
-                  </label>
-                  <label>
-                    Команда (необязательно)
-                    <input name="team" maxLength={80} />
-                  </label>
-                  <label>
-                    <input type="checkbox" name="agree" required />
-                    Согласен на обработку данных и чека организаторами для
-                    регистрации и сверки оплаты
-                  </label>
-                  <Upload />
-                </>
-              )}
-            </form>
-          )}
+                <label>
+                  Телефон
+                  <input
+                    type="tel"
+                    name="phone"
+                    placeholder="+7 700 000 00 00"
+                    required
+                    pattern="[+]?[78]( *[0-9]){10}"
+                  />
+                </label>
+                <label>
+                  Команда (необязательно)
+                  <input name="team" maxLength={80} />
+                </label>
+                <label>
+                  <input type="checkbox" name="agree" required />
+                  Согласен на обработку данных и чека организаторами для
+                  регистрации и сверки оплаты
+                </label>
+                <Upload />
+              </>
+            )}
+          </form>
         </section>
       </main>
     </>
@@ -483,12 +433,12 @@ function Admin() {
             <input
               type="checkbox"
               name="opened"
-              disabled={!data.ready}
+
               defaultChecked={!!data.settings.opened}
             />
             Открыть регистрацию
           </label>
-          {!data.ready && "Настройте секреты оплаты"}
+          {!data.ready && "Реквизиты пока скрыты. Заявки можно принимать."}
           <button>Сохранить</button>
         </form>
       </details>

@@ -13,7 +13,8 @@ const app = new Hono<{
   Bindings: Bindings;
   Variables: { admin: string };
 }>().basePath("/api");
-const ready = (e: Bindings) => !!(e.PHONE && e.RECEIVER && e.ADMINS);
+const ready = (e: Bindings) =>
+  !!(e.PHONE && e.RECEIVER && e.PHONE !== "TEST" && e.RECEIVER !== "TEST");
 app.use("*", async (c, next) => {
   c.header("Cache-Control", "no-store");
   if (
@@ -34,11 +35,13 @@ app.use("*", async (c, next) => {
 });
 app.get("/event", async (c) => {
   const s = await c.env.DB.prepare("SELECT * FROM settings").first();
-  const open = !!s?.opened && ready(c.env);
+  const open = !!s?.opened;
   return c.json({
     open,
     venue: s?.venue,
-    ...(open ? { phone: c.env.PHONE, receiver: c.env.RECEIVER } : {}),
+    ...(open && ready(c.env)
+      ? { phone: c.env.PHONE, receiver: c.env.RECEIVER }
+      : {}),
   });
 });
 app.post("/entry", async (c) => {
@@ -52,10 +55,7 @@ app.post("/entry", async (c) => {
   const ids = f.getAll("race").map(Number);
   let old: string | null = null;
   if (!token) {
-    if (
-      !ready(c.env) ||
-      !(await db.prepare("SELECT id FROM settings WHERE opened=1").first())
-    )
+    if (!(await db.prepare("SELECT id FROM settings WHERE opened=1").first()))
       return c.text("Регистрация закрыта", 409);
     if (
       !/^7\d{10}$/.test(phone) ||
@@ -213,7 +213,6 @@ app.post("/admin/action", async (c) => {
   }
   let stmt: D1PreparedStatement;
   if (action === "settings") {
-    if (opened && !ready(c.env)) return c.text("Нет реквизитов", 400);
     stmt = db
       .prepare("UPDATE settings SET opened=?,venue=?")
       .bind(+!!opened, String(venue).slice(0, 180));
