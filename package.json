@@ -1,0 +1,23 @@
+{
+  "dependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
+    "@fontsource/manrope": "^5.3.2",
+    "@fontsource/oswald": "^5.3.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "hono": "^5.0.3",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "wrangler": "^4.176.0"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "dev": "npm run build && wrangler d1 migrations apply qfgcrit --local && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "test": "node smoke.mjs"
+  }
+}
