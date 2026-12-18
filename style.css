@@ -210,3 +210,19 @@ form {
     text-align: center;
   }
 }
+.payment {
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid #50524e;
+  border-radius: 10px;
+  background: #20221d;
+}
+.payment h2 {
+  margin: 12px 0;
+}
+.payment p {
+  margin: 10px 0 0;
+}
+.digits {
+  font: bold clamp(16px, 5vw, 24px) monospace;
+}

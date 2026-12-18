@@ -235,6 +235,39 @@ function Home() {
                 <p>Выберите одну или несколько дисциплин</p>
               ) : (
                 <>
+                  <div className="payment">
+                    <small>РЕКВИЗИТЫ ДЛЯ ПЕРЕВОДА · KASPI</small>
+                    <h2 aria-live="polite">{money(total(ids))}</h2>
+                    {demo || info.phone === "TEST" ? (
+                      <>
+                        <p>Номер карты получателя</p>
+                        <strong className="digits">•••• •••• •••• ••••</strong>
+                        <p>
+                          Реквизиты появятся позже. Пока ничего не переводи.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p>Получатель · {info.receiver}</p>
+                        <strong>{info.phone}</strong>{" "}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigator.clipboard
+                              .writeText(info.phone)
+                              .then(() => alert("Скопировано"))
+                          }
+                        >
+                          Копировать
+                        </button>
+                        <p>
+                          Проверь получателя и сумму перед переводом. Прикрепи
+                          чек в анкете ниже.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                  <h3>Анкета участника</h3>
                   <label>
                     Имя и фамилия
                     <input name="name" required minLength={2} maxLength={90} />
@@ -253,32 +286,6 @@ function Home() {
                     Команда (необязательно)
                     <input name="team" maxLength={80} />
                   </label>
-                  <h2>
-                    {demo ? "СУММА" : "К ОПЛАТЕ"}　{money(total(ids))}
-                  </h2>
-                  {demo ? (
-                    <p>Не переводи деньги. Вместо чека выбери тестовый файл.</p>
-                  ) : (
-                    <>
-                      <p>Перевод Kaspi · {info.receiver}</p>
-                      <strong>{info.phone}</strong>{" "}
-                      <button
-                        className="link"
-                        type="button"
-                        onClick={() =>
-                          navigator.clipboard
-                            .writeText(info.phone)
-                            .then(() => alert("Скопировано"))
-                        }
-                      >
-                        Копировать
-                      </button>
-                      <p>
-                        Проверьте получателя, переведите сумму и приложите чек.
-                        Организатор проверит поступление вручную.
-                      </p>
-                    </>
-                  )}
                   <label>
                     <input type="checkbox" name="agree" required />
                     Согласен на обработку данных и чека организаторами для
