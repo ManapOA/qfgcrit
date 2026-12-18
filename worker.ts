@@ -61,7 +61,7 @@ app.post("/entry", async (c) => {
       !/^7\d{10}$/.test(phone) ||
       field("name").length < 2 ||
       field("name").length > 90 ||
-      field("team").length > 80 ||
+      field("city").length > 80 ||
       !ids.length ||
       ids.some((i) => !races[i]) ||
       new Set(ids).size !== ids.length ||
@@ -99,13 +99,13 @@ app.post("/entry", async (c) => {
           .bind(key, token)
       : db
           .prepare(
-            "INSERT OR IGNORE INTO entries(token,name,phone,team,races,amount,receipt) VALUES(?,?,?,?,?,?,?)",
+            "INSERT OR IGNORE INTO entries(token,name,phone,city,races,amount,receipt) VALUES(?,?,?,?,?,?,?)",
           )
           .bind(
             secret,
             field("name"),
             phone,
-            field("team"),
+            field("city"),
             ids.map((i) => races[i]).join(", "),
             total(ids),
             key,
@@ -167,7 +167,7 @@ app.use("/admin/*", async (c, next) => {
 app.get("/admin/list", async (c) => {
   const [data, settings, log] = await c.env.DB.batch(
     [
-      "SELECT id,name,team,phone,races,amount,status,reason,present FROM entries ORDER BY id DESC",
+      "SELECT id,name,phone,city,races,amount,status,reason,present FROM entries ORDER BY id DESC",
       "SELECT * FROM settings",
       "SELECT * FROM audit ORDER BY rowid DESC LIMIT 30",
     ].map((q) => c.env.DB.prepare(q)),

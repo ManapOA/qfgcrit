@@ -10,7 +10,7 @@ type Entry = {
   id: number;
   name: string;
   phone: string;
-  team: string;
+  city: string;
   races: string;
   amount: number;
   status: string;
@@ -230,8 +230,12 @@ function Home() {
                   />
                 </label>
                 <label>
-                  Команда (необязательно)
-                  <input name="team" maxLength={80} />
+                  Город (необязательно)
+                  <input
+                    name="city"
+                    autoComplete="address-level2"
+                    maxLength={80}
+                  />
                 </label>
                 <label>
                   <input type="checkbox" name="agree" required />
@@ -295,12 +299,12 @@ function Status() {
 }
 function csv(rows: Entry[]) {
   const lines = [
-    ["№", "Имя", "Телефон", "Команда", "Заезды", "Сумма", "Статус", "Явка"],
+    ["№", "Имя", "Телефон", "Город", "Заезды", "Сумма", "Статус", "Явка"],
     ...rows.map((r) => [
       r.id,
       r.name,
       r.phone,
-      r.team,
+      r.city ?? "",
       r.races,
       r.amount,
       labels[r.status],
@@ -399,7 +403,7 @@ function Admin() {
   const rows = data.rows.filter(
     (r) =>
       (!filter || r.races.includes(filter)) &&
-      [r.name, r.phone, r.id, r.team, labels[r.status]]
+      [r.name, r.phone, r.id, r.city, labels[r.status]]
         .join(" ")
         .toLowerCase()
         .includes(q.toLowerCase()),
@@ -443,7 +447,7 @@ function Admin() {
         </form>
       </details>
       <input
-        placeholder="Поиск по имени, телефону, статусу или №"
+        placeholder="Поиск по имени, городу, телефону, статусу или №"
         onChange={(e) => search(e.target.value)}
       />
       <select onChange={(e) => select(e.target.value)}>
@@ -459,7 +463,8 @@ function Admin() {
             №{r.id} · {labels[r.status]}
           </small>
           <h3>
-            {r.name} / {r.team}
+            {r.name}
+            {r.city && " · " + r.city}
           </h3>
           <p>
             +{r.phone} · {r.races} · {money(r.amount)}
