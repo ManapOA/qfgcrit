@@ -68,7 +68,7 @@ svg {
   transform: skewX(-12deg);
 }
 h1 {
-  font-size: min(15vw, 225px);
+  font-size: min(8vw, 120px);
   letter-spacing: -0.07em;
   margin: 1vw 0 3vw;
   line-height: 1.1;
@@ -177,7 +177,7 @@ form {
     font-size: 13px;
   }
   header b {
-    font-size: 21px;
+    font-size: clamp(16px, 5vw, 21px);
   }
   main {
     display: block;
@@ -197,7 +197,7 @@ form {
     mask-image: linear-gradient(black 60%, transparent 84%);
   }
   h1 {
-    font-size: 23vw;
+    font-size: 13vw;
   }
   small {
     font-size: 12px;

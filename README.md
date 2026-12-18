@@ -1,4 +1,4 @@
-# QFGCrit
+# FIXIECRIT 2027
 
 Сайт одной гонки 10 января 2027 года. React + TypeScript + Vite, API на Hono, Cloudflare Worker с раздачей статики, D1 и приватный R2. Отдельный сервер и Telegram-бот не нужны.
 

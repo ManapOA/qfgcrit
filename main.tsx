@@ -109,7 +109,7 @@ function Home() {
     <>
       <header>
         <b>
-          QFG<span>//</span>CRIT
+          FIXIE<span>CRIT</span> 2027
         </b>
         <a href="#rules">Регламент</a>
         <a href="#join">Заявка</a>
@@ -117,11 +117,11 @@ function Home() {
       <section className="hero">
         <Wheel />
         <article>
-          <small>01 / 2027　 •　 FIXED GEAR ONLY</small>
+          <small>FIXED GEAR ONLY</small>
           <h1>
-            QFG<span>CRIT</span>
+            FIXIE<span>CRIT</span> 2027
           </h1>
-          <h2>10 ЯНВАРЯ　/　2027</h2>
+          <h2>10 ЯНВАРЯ</h2>
           <p>Крытый паркинг · {info?.venue || "Место и время объявим позже"}</p>
           <a className="btn" href="#join">
             {info?.open ? "Зарегистрироваться" : "Условия участия"}
@@ -257,7 +257,7 @@ function Status() {
   }, []);
   return (
     <section>
-      <a href="/">QFGCRIT</a>
+      <a href="/">FIXIECRIT 2027</a>
       {row ? (
         <>
           <h2>
@@ -330,7 +330,7 @@ function csv(rows: Entry[]) {
       { type: "text/csv" },
     ),
   );
-  a.download = "qfgcrit.csv";
+  a.download = "fixiecrit-2027.csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -368,7 +368,7 @@ function Admin() {
   if (!data)
     return (
       <section>
-        <h2>QFG / ОРГАНИЗАТОР</h2>
+        <h2>FIXIECRIT 2027 / ОРГАНИЗАТОР</h2>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
