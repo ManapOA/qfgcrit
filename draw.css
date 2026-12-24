@@ -261,3 +261,12 @@ body {
     right: 8%;
   }
 }
+
+.bar .back {
+  font: inherit;
+  font-size: 14px;
+}
+.bar {
+  flex-wrap: wrap;
+  gap: 8px;
+}

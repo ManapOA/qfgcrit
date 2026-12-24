@@ -65,86 +65,91 @@ export function Users({
     );
   }
   return (
-    <details>
-      <summary>Администраторы · {users.length + 1}</summary>
-      <p>
-        <strong>admin</strong> · Главный администратор
-      </p>
-      <p>
-        Остальные администраторы управляют заявками, настройками гонки и
-        розыгрышем. Только вы можете менять их доступ.
-      </p>
-      {users.map(({ username }) => (
-        <div key={username} className="line">
-          <b>{username}</b>{" "}
-          <button
-            className="link"
-            disabled={busy}
-            onClick={() => {
-              edit(username);
-              show("");
-            }}
-          >
-            Сменить пароль
-          </button>{" "}
-          <button
-            className="link"
-            disabled={busy}
-            onClick={() => change("remove", username)}
-          >
-            Удалить
-          </button>
-        </div>
-      ))}
-      <form onSubmit={submit} key={editing}>
-        <h3>
-          {editing ? "Новый пароль для " + editing : "Добавить администратора"}
-        </h3>
-        {!editing && (
+    <div className="team">
+      <div className="panel">
+        <p>
+          <strong>admin</strong> · Главный администратор
+        </p>
+        <p>
+          Остальные администраторы управляют заявками, настройками гонки и
+          розыгрышем. Только вы можете менять их доступ.
+        </p>
+        {users.map(({ username }) => (
+          <div key={username} className="line">
+            <b>{username}</b>{" "}
+            <button
+              className="link"
+              disabled={busy}
+              onClick={() => {
+                edit(username);
+                show("");
+              }}
+            >
+              Сменить пароль
+            </button>{" "}
+            <button
+              className="link"
+              disabled={busy}
+              onClick={() => change("remove", username)}
+            >
+              Удалить
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="panel">
+        <form onSubmit={submit} key={editing}>
+          <h3>
+            {editing
+              ? "Новый пароль для " + editing
+              : "Добавить администратора"}
+          </h3>
+          {!editing && (
+            <label>
+              Логин
+              <input
+                name="user"
+                required
+                minLength={3}
+                maxLength={32}
+                pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]{2,31}"
+                placeholder="adm-manap"
+                autoComplete="off"
+                autoCapitalize="none"
+              />
+            </label>
+          )}
           <label>
-            Логин
+            Пароль · от 6 символов
             <input
-              name="user"
+              name="password"
               required
-              minLength={3}
-              maxLength={32}
-              pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]{2,31}"
-              placeholder="adm-manap"
-              autoComplete="off"
-              autoCapitalize="none"
+              type="password"
+              autoComplete="new-password"
+              minLength={6}
+              maxLength={128}
             />
           </label>
-        )}
-        <label>
-          Пароль · от 6 символов
-          <input
-            name="password"
-            required
-            type="password"
-            autoComplete="new-password"
-            minLength={6}
-            maxLength={128}
-          />
-        </label>
-        <button disabled={busy}>
-          {busy
-            ? "Сохранение…"
-            : editing
-              ? "Сохранить пароль"
-              : "Создать администратора"}
-        </button>
-        {editing && (
-          <button
-            type="button"
-            className="link"
-            disabled={busy}
-            onClick={() => edit("")}
-          >
-            Отмена
+          <button disabled={busy}>
+            {busy
+              ? "Сохранение…"
+              : editing
+                ? "Сохранить пароль"
+                : "Создать администратора"}
           </button>
-        )}
-      </form>
-      {notice && <p role="status">{notice}</p>}
-    </details>
+          {editing && (
+            <button
+              type="button"
+              className="link"
+              disabled={busy}
+              onClick={() => edit("")}
+            >
+              Отмена
+            </button>
+          )}
+        </form>
+        {notice && <p role="status">{notice}</p>}
+      </div>
+    </div>
   );
 }

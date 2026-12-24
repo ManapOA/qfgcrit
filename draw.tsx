@@ -291,6 +291,9 @@ function Admin() {
       ) : (
         <>
           <div className="bar">
+            <a className="back" href="/admin">
+              ← Панель
+            </a>
             <small>
               {last ? "ПРИЁМ ЗАКРЫТ" : "ПРИЁМ ОТКРЫТ"} · ВСЕГО {rows.length}
             </small>
