@@ -297,15 +297,106 @@ app.post("/admin/users", async (c) => {
         409,
       );
 });
+// Independent public roster for registrations collected in person or by DM.
+let rosterReady = false;
+async function ensureRoster(db: D1Database) {
+  if (!rosterReady) {
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS start_list (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ bib INTEGER UNIQUE NOT NULL CHECK (bib > 0),
+ nickname TEXT NOT NULL,
+ races TEXT NOT NULL
+);`,
+      )
+      .run();
+    rosterReady = true;
+  }
+}
+app.get("/participants", async (c) => {
+  const db = c.env.DB;
+  await ensureRoster(db);
+  return c.json(
+    (
+      await db
+        .prepare("SELECT bib,nickname,races FROM start_list ORDER BY bib")
+        .all()
+    ).results,
+  );
+});
+app.post("/admin/participants", async (c) => {
+  const body = await c.req
+    .json<{
+      action: string;
+      id: number;
+      bib: number;
+      nickname: string;
+      ids: number[];
+    }>()
+    .catch(() => null);
+  if (!body) return c.text("Не удалось прочитать данные", 400);
+  const { action, id, bib, nickname, ids } = body;
+  const db = c.env.DB;
+  await ensureRoster(db);
+  let stmt: D1PreparedStatement;
+  if (action === "remove" && Number.isInteger(id))
+    stmt = db.prepare("DELETE FROM start_list WHERE id=?").bind(id);
+  else {
+    if (
+      !Number.isInteger(bib) ||
+      bib < 1 ||
+      bib > 9999 ||
+      typeof nickname !== "string" ||
+      !nickname.trim() ||
+      nickname.length > 60 ||
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.some((i) => !Number.isInteger(i) || !races[i]) ||
+      new Set(ids).size !== ids.length ||
+      (ids.includes(0) && ids.includes(1))
+    )
+      return c.text("Проверьте номер, имя и дисциплины.", 400);
+    const selected = ids.map((i) => races[i]).join(", ");
+    if (action === "add")
+      stmt = db
+        .prepare(
+          "INSERT OR IGNORE INTO start_list(bib,nickname,races) VALUES(?,?,?)",
+        )
+        .bind(bib, nickname.trim(), selected);
+    else if (action === "edit" && Number.isInteger(id))
+      stmt = db
+        .prepare(
+          "UPDATE OR IGNORE start_list SET bib=?,nickname=?,races=? WHERE id=?",
+        )
+        .bind(bib, nickname.trim(), selected, id);
+    else return c.text("Неизвестное действие", 400);
+  }
+  const [result] = await db.batch([
+    stmt,
+    db
+      .prepare("INSERT INTO audit(admin,action) SELECT ?,? WHERE changes()=1")
+      .bind(
+        c.get("admin"),
+        "roster " +
+          { add: "добавление", edit: "изменение", remove: "удаление" }[action],
+      ),
+  ]);
+  return result.meta.changes
+    ? c.json(true)
+    : c.text("Номер занят или запись уже удалена.", 409);
+});
 app.get("/admin/list", async (c) => {
   const root = c.get("admin") === "admin";
   if (root) await ensureOrganizers(c.env.DB);
 
-  const [data, settings, log] = await c.env.DB.batch(
+  await ensureRoster(c.env.DB);
+  const [data, settings, log, roster] = await c.env.DB.batch(
     [
       "SELECT id,name,phone,city,races,amount,status,reason,present FROM entries ORDER BY id DESC",
       "SELECT * FROM settings",
       "SELECT * FROM audit ORDER BY rowid DESC LIMIT 30",
+      "SELECT id,bib,nickname,races FROM start_list ORDER BY bib",
     ].map((q) => c.env.DB.prepare(q)),
   );
   return c.json({
@@ -316,6 +407,7 @@ app.get("/admin/list", async (c) => {
           ).all()
         ).results
       : undefined,
+    roster: roster.results,
     rows: data.results,
     settings: settings.results[0],
     log: log.results,

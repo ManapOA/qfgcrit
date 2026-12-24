@@ -1,3 +1,5 @@
+import { Sponsors } from "./Sponsors";
+import { Participants } from "./Roster";
 import { Admin } from "./Admin";
 import { api, money, labels, type Entry, type Info } from "./shared";
 import { createRoot } from "react-dom/client";
@@ -79,25 +81,32 @@ function savedToken() {
     return null;
   }
 }
+const tg = "https://t.me/degradaationn";
+const map = "https://go.2gis.com/Vt7UH";
 function Home() {
   const [info, set] = useState<Info>(),
     [ids, choose] = useState<number[]>([]),
     [error, fail] = useState(false);
 
   useEffect(() => {
+    if (location.hash)
+      document.getElementById(location.hash.slice(1))?.scrollIntoView();
     api("event")
       .then(set)
       .catch(() => fail(true));
   }, []);
   return (
     <>
-      <header>
+      <header className="raceHeader">
         <b>
           FIXIE<span>CRIT</span> 2027
         </b>
-        <a href="/draw">Розыгрыш слотов</a>
-        <a href="#rules">Регламент</a>
-        <a href="#join">Заявка</a>
+        <nav>
+          <a href="#rules">Регламент</a>
+          <a href="#join">Участие</a>
+          <a href="#participants">Участники</a>
+          <a href="#sponsors">Спонсоры</a>
+        </nav>
       </header>
       <section className="hero">
         <Wheel />
@@ -106,114 +115,170 @@ function Home() {
           <h1>
             FIXIE<span>CRIT</span> 2027
           </h1>
-          <h2>10 ЯНВАРЯ</h2>
-          <p>Крытый паркинг · {info?.venue || "Место и время объявим позже"}</p>
-          <a className="btn" href="#join">
-            {info?.open ? "Зарегистрироваться" : "Условия участия"}
-          </a>
+          <h2>10 ЯНВАРЯ · АСТАНА</h2>
+          <p>
+            Крытый паркинг на территории
+            <br />
+            Назарбаев Университета
+          </p>
+          {info?.venue && <p>{info.venue}</p>}
+          <div className="heroLinks">
+            <a className="btn" href={info?.open ? "#join" : tg}>
+              {info?.open ? "Зарегистрироваться" : "Записаться в Telegram ↗"}
+            </a>
+            <a
+              className="mapLink"
+              href={map}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Открыть в 2ГИС ↗
+            </a>
+          </div>
         </article>
       </section>
       <aside>ПРИЗОВОЙ ФОНД　/　СВЫШЕ 500 000 ₸</aside>
-      <main>
+      <main className="event">
         <section id="rules">
           <small>01 / ДОПУСК</small>
-          <h2>НА СТАРТЕ</h2>
-          {[
-            "Фиксированная передача",
-            "Шлем и руль-баран",
-            "Передаточное число < 2,8",
-          ].map((x) => (
-            <p className="line" key={x}>
-              {x}
-            </p>
-          ))}
+          <h2>РЕГЛАМЕНТ</h2>
+          <ol className="rulesList">
+            {[
+              "Шлем обязателен на протяжении всей гонки.",
+              "Руль — только «баран».",
+              "Перед стартом проверь исправность велосипеда, натяжение цепи, высоту седла, крепления и затяжку болтов.",
+              "Только фиксированная передача. Передаточное число — меньше 2,8.",
+              "Лежаки, крылья и другие аксессуары, которые увеличивают габариты велосипеда или дают преимущество, запрещены. Камеры разрешены.",
+              "На старт выходи с чистым велосипедом.",
+              "Не толкай соперников, не врезайся в них намеренно и не создавай опасных ситуаций.",
+              "Если почувствуешь себя плохо, обязательно обратись к медику.",
+            ].map((rule) => (
+              <li key={rule}>{rule}</li>
+            ))}
+          </ol>
         </section>
         <section id="join">
+          <small>02 / УЧАСТИЕ</small>
+          <h2>ДИСЦИПЛИНЫ</h2>
+          <div className="fees">
+            <div>
+              <h3>Критериум · М / Ж</h3>
+              <strong>4 000 ₸</strong>
+              <p>FGFS и трек-стенд входят в стоимость.</p>
+            </div>
+            <div>
+              <h3>FGFS + трек-стенд</h3>
+              <strong>3 000 ₸</strong>
+              <p>За одну или обе дисциплины без критериума.</p>
+            </div>
+          </div>
           {savedToken() && (
             <p>
               <a href={"/status#" + savedToken()}>Моя последняя заявка</a>
             </p>
           )}
-          <small>02 / РЕГИСТРАЦИЯ</small>
-          <h2>ДИСЦИПЛИНЫ</h2>
-          <p>
-            Критериум — 4 000 ₸. FGFS и трекстенд входят бесплатно. Отметь, где
-            будешь участвовать. Без критериума — 3 000 ₸ за одну или обе
-            дисциплины.
-          </p>
-          <form onSubmit={submit}>
-            {races.map((r, i) => (
-              <label className="line" key={r}>
-                <input
-                  type="checkbox"
-                  name="race"
-                  value={i}
-                  checked={ids.includes(i)}
-                  onChange={(e) =>
-                    choose(
-                      e.target.checked
-                        ? [...ids.filter((j) => j > 1 || i > 1), i]
-                        : ids.filter((j) => j !== i),
-                    )
-                  }
-                />
-                {r}
-                <strong>
-                  {i > 1 && ids.some((j) => j < 2)
-                    ? "Бесплатно"
-                    : money(fee(i))}
-                </strong>
-              </label>
-            ))}
-            {!info ? (
+          {!info ? (
+            <p>
+              {error
+                ? "Не удалось загрузить форму. Свяжись с организатором."
+                : "Загрузка…"}
+            </p>
+          ) : !info.open ? (
+            <div className="signUp">
+              <h3>Запись в Telegram</h3>
               <p>
-                {error ? "Ошибка загрузки. Обновите страницу." : "Загрузка…"}
+                Напиши организатору, в каких дисциплинах хочешь участвовать.
               </p>
-            ) : !info.open ? (
-              <p>Регистрация закрыта</p>
-            ) : ids.length === 0 ? (
-              <p>Выберите одну или несколько дисциплин</p>
-            ) : (
-              <>
-                <h2 aria-live="polite">Итого {money(total(ids))}</h2>
-                <p>
-                  После отправки откроется личная страница с реквизитами для
-                  оплаты.
-                </p>
-                <h3>Анкета участника</h3>
-                <label>
-                  Имя и фамилия
-                  <input name="name" required minLength={2} maxLength={90} />
-                </label>
-                <label>
-                  Телефон
-                  <input
-                    type="tel"
-                    name="phone"
-                    placeholder="+7 700 000 00 00"
-                    required
-                    pattern="[+]?[78]( *[0-9]){10}"
-                  />
-                </label>
-                <label>
-                  Город (необязательно)
-                  <input
-                    name="city"
-                    autoComplete="address-level2"
-                    maxLength={80}
-                  />
-                </label>
-                <label>
-                  <input type="checkbox" name="agree" required />
-                  Согласен на обработку данных и чека организаторами для
-                  регистрации и сверки оплаты
-                </label>
-                <button>Создать заявку</button>
-              </>
-            )}
-          </form>
+              <a className="btn" href={tg}>
+                Написать @degradaationn ↗
+              </a>
+            </div>
+          ) : (
+            <>
+              <p>Отметь, где будешь участвовать.</p>
+              <form onSubmit={submit}>
+                {races.map((r, i) => (
+                  <label className="line" key={r}>
+                    <input
+                      type="checkbox"
+                      name="race"
+                      value={i}
+                      checked={ids.includes(i)}
+                      onChange={(e) =>
+                        choose(
+                          e.target.checked
+                            ? [...ids.filter((j) => j > 1 || i > 1), i]
+                            : ids.filter((j) => j !== i),
+                        )
+                      }
+                    />
+                    {r}
+                    <strong>
+                      {i > 1 && ids.some((j) => j < 2)
+                        ? "Бесплатно"
+                        : money(fee(i))}
+                    </strong>
+                  </label>
+                ))}
+                {ids.length === 0 ? (
+                  <p>Выберите одну или несколько дисциплин</p>
+                ) : (
+                  <>
+                    <h2 aria-live="polite">Итого {money(total(ids))}</h2>
+                    <p>
+                      После отправки откроется личная страница с реквизитами для
+                      оплаты.
+                    </p>
+                    <h3>Анкета участника</h3>
+                    <label>
+                      Имя и фамилия
+                      <input
+                        name="name"
+                        required
+                        minLength={2}
+                        maxLength={90}
+                      />
+                    </label>
+                    <label>
+                      Телефон
+                      <input
+                        type="tel"
+                        name="phone"
+                        placeholder="+7 700 000 00 00"
+                        required
+                        pattern="[+]?[78]( *[0-9]){10}"
+                      />
+                    </label>
+                    <label>
+                      Город (необязательно)
+                      <input
+                        name="city"
+                        autoComplete="address-level2"
+                        maxLength={80}
+                      />
+                    </label>
+                    <label>
+                      <input type="checkbox" name="agree" required />
+                      Согласен на обработку данных и чека организаторами для
+                      регистрации и сверки оплаты
+                    </label>
+                    <button>Создать заявку</button>
+                  </>
+                )}
+              </form>
+            </>
+          )}
         </section>
+        <Participants />
+        <Sponsors />
       </main>
+      <footer className="raceFooter">
+        <b>FIXIECRIT · АСТАНА · 10.01.27</b>
+        <a href={map} target="_blank" rel="noopener noreferrer">
+          Локация в 2ГИС ↗
+        </a>
+        <a href={tg}>@degradaationn ↗</a>
+      </footer>
     </>
   );
 }

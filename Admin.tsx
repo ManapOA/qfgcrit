@@ -1,3 +1,4 @@
+import { RosterEditor, type Rider } from "./Roster";
 import { useEffect, useRef, useState } from "react";
 import { api, labels, money, type Entry } from "./shared";
 import { Login } from "./Login";
@@ -53,6 +54,7 @@ const pages = {
     "Розыгрыш",
     "M12 2a10 10 0 1 0 .01 0M12 2v20M2 12h20M5 5l14 14M19 5L5 19",
   ],
+  roster: ["Стартовый список", "M3 5h2M9 5h12M3 12h2M9 12h12M3 19h2M9 19h12"],
   settings: ["Настройки", "M3 7h5m4 0h9M3 17h9m4 0h5M8 4h4v6H8zM12 14h4v6h-4z"],
   users: [
     "Администраторы",
@@ -62,6 +64,7 @@ const pages = {
 };
 type Page = keyof typeof pages;
 const audit: Record<string, string> = {
+  roster: "Стартовый список",
   create: "Создан администратор",
   remove: "Удалён администратор",
   reset: "Изменён пароль",
@@ -201,6 +204,7 @@ export function Admin() {
   const [loading, initial] = useState(true);
   const [data, set] = useState<{
       users?: { username: string }[];
+      roster: Rider[];
       rows: Entry[];
       ready: boolean;
       settings: { venue: string; opened: number };
@@ -407,6 +411,9 @@ export function Admin() {
           <div className="toast" role="status">
             {notice}
           </div>
+        )}
+        {active === "roster" && (
+          <RosterEditor riders={data.roster} reload={load} />
         )}
         {active === "users" && data.users && (
           <Users users={data.users} reload={load} />

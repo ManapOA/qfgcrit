@@ -38,6 +38,7 @@ for (const [path, status] of [
   ["admin/draw/spin", denied],
   ["admin/draw/settings", denied],
   ["admin/users", denied],
+  ["admin/participants", denied],
   ["draw/join", 400],
 ]) {
   const r = await fetch(url + path, {
@@ -50,4 +51,8 @@ for (const [path, status] of [
   });
   assert.equal(r.status, status);
 }
+const riders = await (await fetch(url + "participants")).json();
+assert.ok(Array.isArray(riders));
+for (const rider of riders)
+  assert.deepEqual(Object.keys(rider).sort(), ["bib", "nickname", "races"]);
 console.log("OK");

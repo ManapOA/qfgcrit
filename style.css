@@ -235,3 +235,265 @@ form {
     flex-basis: 100%;
   }
 }
+
+.raceHeader nav,
+.heroLinks,
+.raceFooter,
+.partnersHead,
+.lightbox > div {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.raceHeader nav {
+  gap: clamp(16px, 3vw, 40px);
+}
+.raceHeader a {
+  text-decoration: none;
+}
+.raceHeader a:hover {
+  text-decoration: underline;
+}
+.heroLinks .btn,
+.signUp .btn {
+  border-radius: 8px;
+  padding: 16px 21px;
+}
+.hero h2 {
+  font-size: clamp(26px, 3.1vw, 46px);
+}
+.hero article p {
+  font-size: clamp(16px, 1.5vw, 22px);
+  line-height: 1.4;
+}
+.event {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 1vw 6vw 4vw;
+  column-gap: 6vw;
+}
+.event section {
+  padding: clamp(34px, 5vw, 72px) 0;
+  min-width: 0;
+}
+.event .wide {
+  grid-column: 1/-1;
+  border-top: 1px solid #3b4036;
+}
+.rulesList {
+  list-style: none;
+  counter-reset: rule;
+  padding: 0;
+  margin: 0;
+}
+.rulesList li {
+  display: flex;
+  gap: 18px;
+  padding: 14px 0;
+  counter-increment: rule;
+  border-bottom: 1px solid #31332f;
+}
+.rulesList li:before {
+  content: counter(rule, decimal-leading-zero);
+  color: var(--lime);
+  font:
+    700 17px Oswald,
+    sans-serif;
+}
+.fees > div,
+.signUp {
+  padding: clamp(17px, 2vw, 30px);
+  margin: 14px 0;
+  border: 1px solid #41453c;
+  border-radius: 14px;
+  background: #191b18;
+}
+.fees > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+}
+.event h3,
+.fees strong {
+  margin: 0;
+  font:
+    700 clamp(20px, 2vw, 30px)/1.3 Oswald,
+    sans-serif;
+}
+.fees p,
+.signUp p {
+  margin: 0;
+  color: #c4c7bf;
+  grid-column: 1/-1;
+}
+.signUp {
+  background: linear-gradient(110deg, #252f19, #191c16);
+  border-color: #58653d;
+}
+.signUp p {
+  margin: 12px 0;
+}
+.rosterTools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 32%);
+  gap: 16px;
+}
+.rosterTools input {
+  min-width: 0;
+}
+.runner {
+  padding: 16px 0;
+  border-bottom: 1px solid #363833;
+  display: grid;
+  grid-template-columns: 80px 1fr 1fr;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.runner div {
+  color: #c4c7bf;
+}
+.partnersHead,
+.lightbox > div {
+  justify-content: space-between;
+  gap: 8px;
+}
+#sponsors button {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 0 0 6px;
+  padding: 8px;
+  background: #272a24;
+  color: var(--lime);
+  border-radius: 8px;
+}
+.strip {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 20px;
+  scrollbar-color: var(--lime) #282928;
+  scrollbar-width: thin;
+}
+.strip > div {
+  flex: 0 0 calc((100% - 48px) / 4);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+#sponsors .posterCard {
+  display: block;
+  padding: 0;
+  margin: 0 0 12px;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.posterCard img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.strip a {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#sponsors dialog {
+  padding: 0;
+  border: 0;
+  max-width: 96vw;
+  max-height: 96svh;
+  background: #171916;
+  border-radius: 12px;
+}
+#sponsors dialog::backdrop {
+  background: #060706e8;
+}
+body:has(#sponsors dialog[open]) {
+  overflow: hidden;
+}
+.lightbox img {
+  display: block;
+  width: min(94vw, 62svh, 740px);
+  height: auto;
+}
+.lightbox > div {
+  padding: 6px 10px;
+}
+.lightbox a {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  flex: 1;
+  text-align: center;
+}
+.raceFooter {
+  margin: auto;
+  max-width: 1500px;
+  border-top: 1px solid #383936;
+  padding: 26px 6vw;
+  font-size: 14px;
+}
+.raceFooter b {
+  margin-right: auto;
+}
+@media (max-width: 1050px) {
+  .strip > div {
+    flex-basis: calc((100% - 32px) / 3);
+  }
+  .heroLinks {
+    max-width: 52%;
+    gap: 14px;
+  }
+}
+@media (max-width: 760px) {
+  .raceHeader {
+    flex-direction: column;
+    align-items: start;
+    gap: 12px;
+  }
+  .raceHeader nav {
+    width: 100%;
+    gap: 8px;
+    justify-content: space-between;
+    font-size: clamp(11px, 3.25vw, 14px);
+  }
+  .hero article p {
+    max-width: none;
+  }
+  .heroLinks {
+    max-width: none;
+    justify-content: center;
+    gap: 4px;
+  }
+  .heroLinks .btn {
+    margin: 4px 0 10px;
+  }
+  .mapLink {
+    padding: 8px;
+  }
+  .event {
+    padding: 0 6vw;
+  }
+  #join {
+    border-top: 1px solid #383936;
+  }
+  .strip > div {
+    flex-basis: min(78vw, 310px);
+  }
+  .rosterTools {
+    display: block;
+  }
+  .runner {
+    grid-template-columns: 58px minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .runner div {
+    grid-column: 2;
+    font-size: 14px;
+  }
+  .raceFooter {
+    gap: 16px;
+  }
+  .raceFooter b {
+    flex-basis: 100%;
+  }
+}
