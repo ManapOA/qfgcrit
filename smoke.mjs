@@ -29,6 +29,7 @@ assert.deepEqual(Object.keys(stats).sort(), ["drawn", "total"]);
 assert.ok(stats.drawn >= 0 && stats.drawn <= 5);
 for (const [path, status] of [
   ["admin/draw/spin", denied],
+  ["admin/users", denied],
   ["draw/join", 400],
 ]) {
   const r = await fetch(url + path, {

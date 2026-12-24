@@ -1,3 +1,4 @@
+import { Users } from "./Users";
 import { Login, setupError } from "./Login";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, type FormEvent } from "react";
@@ -369,6 +370,7 @@ function csv(rows: Entry[]) {
 function Admin() {
   const [loading, initial] = useState(true);
   const [data, set] = useState<{
+      users?: { username: string }[];
       rows: Entry[];
       ready: boolean;
       settings: { venue: string; opened: number };
@@ -457,6 +459,7 @@ function Admin() {
       {error && <p role="alert">{error}</p>}
       <button onClick={() => act("logout")}>Выйти</button>{" "}
       <button onClick={load}>Обновить</button>
+      {data.users && <Users users={data.users} reload={load} />}
       <h2>ЗАЯВКИ / {data.rows.length}</h2>
       <p>
         Подтверждено {ok.length} · {money(ok.reduce((s, r) => s + r.amount, 0))}{" "}

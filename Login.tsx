@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 export const setupError =
-  "Вход организаторов не настроен. Проверьте секрет ADMINS в настройках действующего Worker и нажмите Deploy.";
+  "Вход организаторов не настроен. Проверьте секрет ADMIN_TOKEN в настройках действующего Worker и нажмите Deploy.";
 export function Login<T>({
   path,
   onSuccess,
@@ -80,6 +80,7 @@ export function Login<T>({
       <label>
         Логин
         <input
+          placeholder="admin"
           name="user"
           required
           autoComplete="username"

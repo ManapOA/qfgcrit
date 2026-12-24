@@ -1,3 +1,9 @@
+import {
+  ensureOrganizers,
+  passwordHash,
+  equalSecret,
+  sessionKey,
+} from "./auth";
 import { Hono } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { total, races } from "./races";
@@ -5,13 +11,13 @@ type Bindings = {
   LIMIT: RateLimit;
   DB: D1Database;
   FILES: R2Bucket;
-  ADMINS?: string;
+  ADMIN_TOKEN?: string;
   PHONE?: string;
   RECEIVER?: string;
 };
 const app = new Hono<{
   Bindings: Bindings;
-  Variables: { admin: string };
+  Variables: { admin: string; session: string };
 }>().basePath("/api");
 const ready = (e: Bindings) =>
   !!(e.PHONE && e.RECEIVER && e.PHONE !== "TEST" && e.RECEIVER !== "TEST");
@@ -156,44 +162,59 @@ app.get("/status", async (c) => {
       })
     : c.text("Заявка не найдена", 404);
 });
-function organizers(raw: unknown): Record<string, string> | null {
-  try {
-    const entries = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (!entries || typeof entries !== "object" || Array.isArray(entries))
-      return null;
-    const valid = Object.entries(entries).filter(
-      (item): item is [string, string] =>
-        item[0].trim().length > 0 &&
-        typeof item[1] === "string" &&
-        item[1].length >= 6,
-    );
-    return valid.length ? Object.fromEntries(valid) : null;
-  } catch {
-    return null;
-  }
-}
+
+const usernamePattern = /^[a-z0-9][a-z0-9_.-]{2,31}$/;
 app.post("/login", async (c) => {
-  const { user, password } = await c.req.json<{
-    user: string;
-    password: string;
-  }>();
-  const admins = organizers(c.env.ADMINS);
-  if (!admins) return c.text("Вход организаторов не настроен", 503);
+  const secret = c.env.ADMIN_TOKEN;
+  if (!secret || secret.trim().length < 6)
+    return c.text("Вход организаторов не настроен", 503);
+  const body = await c.req
+    .json<{ user: string; password: string }>()
+    .catch(() => null);
+  const user =
+    typeof body?.user === "string" ? body.user.trim().toLowerCase() : "";
+  const password = body?.password;
   if (
-    typeof user !== "string" ||
-    !Object.hasOwn(admins, user) ||
+    !usernamePattern.test(user) ||
     typeof password !== "string" ||
     password.length < 6 ||
-    admins[user] !== password
+    password.length > 1024
   )
     return c.text("Ошибка входа", 401);
+  const db = c.env.DB;
   const id = crypto.randomUUID();
-  await c.env.DB.prepare("DELETE FROM sessions WHERE expires<=?")
-    .bind(Date.now())
-    .run();
-  await c.env.DB.prepare("INSERT INTO sessions VALUES(?,?,?)")
-    .bind(id, user, Date.now() + 28800000)
-    .run();
+  const key = await sessionKey(secret, id);
+  const expires = Date.now() + 28800000;
+  let insert: D1PreparedStatement;
+  if (user === "admin") {
+    if (!(await equalSecret(secret, password)))
+      return c.text("Ошибка входа", 401);
+    insert = db
+      .prepare("INSERT INTO sessions VALUES(?,?,?)")
+      .bind(key, user, expires);
+  } else {
+    await ensureOrganizers(db);
+    const account = await db
+      .prepare("SELECT salt,password_hash FROM organizers WHERE username=?")
+      .bind(user)
+      .first<{ salt: string; password_hash: string }>();
+    const hash = await passwordHash(
+      password,
+      account?.salt ?? crypto.randomUUID(),
+    );
+    if (!account || !(await equalSecret(account.password_hash, hash)))
+      return c.text("Ошибка входа", 401);
+    insert = db
+      .prepare(
+        "INSERT INTO sessions SELECT ?,username,? FROM organizers WHERE username=? AND salt=?",
+      )
+      .bind(key, expires, user, account.salt);
+  }
+  const [, created] = await db.batch([
+    db.prepare("DELETE FROM sessions WHERE expires<=?").bind(Date.now()),
+    insert,
+  ]);
+  if (!created.meta.changes) return c.text("Повторите вход", 401);
   setCookie(c, "session", id, {
     httpOnly: true,
     secure: new URL(c.req.url).protocol === "https:",
@@ -204,19 +225,82 @@ app.post("/login", async (c) => {
   return c.json(true);
 });
 app.use("/admin/*", async (c, next) => {
-  const admins = organizers(c.env.ADMINS);
-  if (!admins) return c.text("Вход организаторов не настроен", 503);
+  const secret = c.env.ADMIN_TOKEN;
+  if (!secret || secret.trim().length < 6)
+    return c.text("Вход организаторов не настроен", 503);
+  const cookie = getCookie(c, "session");
+  if (!cookie) return c.text("Войдите снова", 401);
+  const key = await sessionKey(secret, cookie);
   const user = await c.env.DB.prepare(
     "SELECT admin FROM sessions WHERE id=? AND expires>?",
   )
-    .bind(getCookie(c, "session") || "", Date.now())
+    .bind(key, Date.now())
     .first<string>("admin");
-  if (!user || !Object.hasOwn(admins, user))
-    return c.text("Войдите снова", 401);
+  if (!user) return c.text("Войдите снова", 401);
+  c.set("session", key);
   c.set("admin", user);
   await next();
 });
+
+app.post("/admin/users", async (c) => {
+  if (c.get("admin") !== "admin") return c.text("Нет доступа", 403);
+  const body = await c.req
+    .json<{ action: string; user: string; password?: string }>()
+    .catch(() => null);
+  const user =
+    typeof body?.user === "string" ? body.user.trim().toLowerCase() : "";
+  if (!body || !usernamePattern.test(user) || user === "admin")
+    return c.text("Недопустимый логин", 400);
+  const { action, password } = body;
+  const db = c.env.DB;
+  await ensureOrganizers(db);
+  let stmt: D1PreparedStatement;
+  if (action === "remove")
+    stmt = db.prepare("DELETE FROM organizers WHERE username=?").bind(user);
+  else if (action === "create" || action === "reset") {
+    if (
+      typeof password !== "string" ||
+      password.trim().length < 6 ||
+      password.length > 128
+    )
+      return c.text("Пароль должен содержать от 6 до 128 символов", 400);
+    const salt = crypto.randomUUID(),
+      hash = await passwordHash(password, salt);
+    stmt =
+      action === "create"
+        ? db
+            .prepare("INSERT OR IGNORE INTO organizers VALUES(?,?,?)")
+            .bind(user, salt, hash)
+        : db
+            .prepare(
+              "UPDATE organizers SET salt=?,password_hash=? WHERE username=?",
+            )
+            .bind(salt, hash, user);
+  } else return c.text("Неизвестное действие", 400);
+  const statements = [
+    stmt,
+    db
+      .prepare(
+        "INSERT INTO audit(admin,action) SELECT 'admin',? WHERE changes()=1",
+      )
+      .bind(action + " " + user),
+  ];
+  if (action !== "create")
+    statements.push(
+      db.prepare("DELETE FROM sessions WHERE admin=?").bind(user),
+    );
+  const [result] = await db.batch(statements);
+  return result.meta.changes
+    ? c.json(true)
+    : c.text(
+        action === "create" ? "Логин уже занят" : "Пользователь не найден",
+        409,
+      );
+});
 app.get("/admin/list", async (c) => {
+  const root = c.get("admin") === "admin";
+  if (root) await ensureOrganizers(c.env.DB);
+
   const [data, settings, log] = await c.env.DB.batch(
     [
       "SELECT id,name,phone,city,races,amount,status,reason,present FROM entries ORDER BY id DESC",
@@ -225,6 +309,13 @@ app.get("/admin/list", async (c) => {
     ].map((q) => c.env.DB.prepare(q)),
   );
   return c.json({
+    users: root
+      ? (
+          await c.env.DB.prepare(
+            "SELECT username FROM organizers ORDER BY username",
+          ).all()
+        ).results
+      : undefined,
     rows: data.results,
     settings: settings.results[0],
     log: log.results,
@@ -259,7 +350,7 @@ app.post("/admin/action", async (c) => {
   if (action === "logout") {
     await db
       .prepare("DELETE FROM sessions WHERE id=?")
-      .bind(getCookie(c, "session"))
+      .bind(c.get("session"))
       .run();
     deleteCookie(c, "session", { path: "/api" });
     return c.json(true);
