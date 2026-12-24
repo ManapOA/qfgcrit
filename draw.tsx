@@ -1,3 +1,4 @@
+import { Login } from "./Login";
 import { createRoot } from "react-dom/client";
 import { useState, useRef, useEffect, type FormEvent } from "react";
 import "@fontsource/oswald/latin-700.css";
@@ -274,41 +275,13 @@ function Admin() {
       {rows === undefined ? (
         <p>Загрузка…</p>
       ) : rows === null ? (
-        <form
-          className="card login"
-          onSubmit={async (e) => {
-            e.preventDefault();
+        <Login<Row[]>
+          path="draw"
+          onSuccess={(rows) => {
             fail("");
-            lock(true);
-            try {
-              await api(
-                "login",
-                Object.fromEntries(new FormData(e.currentTarget)),
-              );
-              await load();
-            } catch (e) {
-              fail(message(e));
-            } finally {
-              lock(false);
-            }
+            set(rows);
           }}
-        >
-          <h2>Вход организатора</h2>
-          <label>
-            Логин
-            <input name="user" required autoComplete="username" />
-          </label>
-          <label>
-            Пароль
-            <input
-              type="password"
-              name="password"
-              required
-              autoComplete="current-password"
-            />
-          </label>
-          <button disabled={busy}>Войти</button>
-        </form>
+        />
       ) : (
         <>
           <div className="bar">

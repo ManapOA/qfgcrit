@@ -1,3 +1,4 @@
+import { Login } from "./Login";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, type FormEvent } from "react";
 import "@fontsource/oswald/latin-700.css";
@@ -360,6 +361,7 @@ function csv(rows: Entry[]) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function Admin() {
+  const [loading, initial] = useState(true);
   const [data, set] = useState<{
       rows: Entry[];
       ready: boolean;
@@ -383,7 +385,7 @@ function Admin() {
         } else fail(e.message);
       });
   useEffect(() => {
-    void load();
+    void load().finally(() => initial(false));
   }, []);
   useEffect(() => {
     if (!data) return;
@@ -425,34 +427,11 @@ function Admin() {
         {error} <button onClick={load}>Повторить</button>
       </section>
     );
+  if (loading) return <section>Загрузка…</section>;
   if (!data)
     return (
       <section>
-        <h2>FIXIECRIT 2027 / ОРГАНИЗАТОР</h2>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            try {
-              await api(
-                "login",
-                Object.fromEntries(new FormData(e.currentTarget)),
-              );
-              await load();
-            } catch (e) {
-              alert(e);
-            }
-          }}
-        >
-          <label>
-            Логин
-            <input name="user" required />
-          </label>
-          <label>
-            Пароль
-            <input name="password" type="password" required />
-          </label>
-          <button>Войти</button>
-        </form>
+        <Login<NonNullable<typeof data>> path="list" onSuccess={set} />
       </section>
     );
   const ok = data.rows.filter((r) => r.status === "ok");
