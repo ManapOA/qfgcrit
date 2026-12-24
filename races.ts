@@ -3,4 +3,8 @@ const prices = { crit: 4000, skills: 3000 };
 const group = (i: number) => (i < 2 ? "crit" : "skills");
 export const fee = (i: number) => prices[group(i)];
 export const total = (ids: number[]) =>
-  [...new Set(ids.map(group))].reduce((sum, key) => sum + prices[key], 0);
+  ids.some((i) => i === 0 || i === 1)
+    ? prices.crit
+    : ids.length
+      ? prices.skills
+      : 0;

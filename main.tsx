@@ -13,14 +13,16 @@ type Entry = {
   city: string;
   races: string;
   amount: number;
+  receiver?: string;
   status: string;
   reason: string;
   present: number;
 };
-type Info = { open: boolean; venue: string; phone: string; receiver: string };
+type Info = { open: boolean; venue: string };
 const labels: Record<string, string> = {
   waiting: "На проверке",
   ok: "Подтверждено",
+  pay: "Ждём оплату",
   retry: "Нужен новый чек",
 };
 const money = (n: number) => n.toLocaleString("ru-RU") + " ₸";
@@ -31,7 +33,10 @@ async function api(path: string, body?: unknown): Promise<any> {
     body: body instanceof FormData ? body : JSON.stringify(body),
   });
   if (!res.ok)
-    throw Error(res.status >= 500 ? "Сервис недоступен" : await res.text());
+    throw Object.assign(
+      Error(res.status >= 500 ? "Сервис недоступен" : await res.text()),
+      { status: res.status },
+    );
   return res.json();
 }
 function Wheel() {
@@ -63,10 +68,10 @@ function Wheel() {
     </svg>
   );
 }
-function Upload({ token }: { token?: string }) {
+function Upload({ token }: { token: string }) {
   return (
     <>
-      <input type="hidden" name="token" value={token || ""} />
+      <input type="hidden" name="token" value={token} />
       <label>
         Чек · PDF, JPG или PNG до 5 МБ
         <input
@@ -76,7 +81,7 @@ function Upload({ token }: { token?: string }) {
           required
         />
       </label>
-      <button>Отправить {token ? "чек" : "заявку"}</button>
+      <button>Отправить чек</button>
     </>
   );
 }
@@ -88,11 +93,21 @@ async function submit(e: FormEvent<HTMLFormElement>) {
   try {
     const data = new FormData(form);
     const { token } = await api("entry", data);
+    try {
+      localStorage.setItem("lastEntry", token);
+    } catch {}
     location.replace("/status#" + token);
     if (location.pathname === "/status") location.reload();
   } catch (err) {
     alert(err);
     btn.removeAttribute("disabled");
+  }
+}
+function savedToken() {
+  try {
+    return localStorage.getItem("lastEntry");
+  } catch {
+    return null;
   }
 }
 function Home() {
@@ -111,6 +126,7 @@ function Home() {
         <b>
           FIXIE<span>CRIT</span> 2027
         </b>
+        <a href="/draw">Розыгрыш</a>
         <a href="#rules">Регламент</a>
         <a href="#join">Заявка</a>
       </header>
@@ -144,11 +160,17 @@ function Home() {
           ))}
         </section>
         <section id="join">
+          {savedToken() && (
+            <p>
+              <a href={"/status#" + savedToken()}>Моя последняя заявка</a>
+            </p>
+          )}
           <small>02 / РЕГИСТРАЦИЯ</small>
           <h2>ДИСЦИПЛИНЫ</h2>
           <p>
-            FGFS и трекстенд — 3 000 ₸ за одну или обе дисциплины. Вместе с
-            критериумом — 7 000 ₸.
+            Критериум — 4 000 ₸. FGFS и трекстенд входят бесплатно. Отметь, где
+            будешь участвовать. Без критериума — 3 000 ₸ за одну или обе
+            дисциплины.
           </p>
           <form onSubmit={submit}>
             {races.map((r, i) => (
@@ -167,7 +189,11 @@ function Home() {
                   }
                 />
                 {r}
-                <strong>{money(fee(i))}</strong>
+                <strong>
+                  {i > 1 && ids.some((j) => j < 2)
+                    ? "Бесплатно"
+                    : money(fee(i))}
+                </strong>
               </label>
             ))}
             {!info ? (
@@ -180,40 +206,11 @@ function Home() {
               <p>Выберите одну или несколько дисциплин</p>
             ) : (
               <>
-                <div className="payment">
-                  <small>РЕКВИЗИТЫ ДЛЯ ПЕРЕВОДА · KASPI</small>
-                  <h2 aria-live="polite">{money(total(ids))}</h2>
-                  {!info.phone || info.phone === "TEST" ? (
-                    <>
-                      <p>Номер карты получателя</p>
-                      <strong className="digits">•••• •••• •••• ••••</strong>
-                      <p>
-                        Реквизиты появятся позже. Пока ничего не переводи.
-                        Заявка и файл сохранятся. Для проверки приложи любое
-                        изображение без личных данных.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p>Получатель · {info.receiver}</p>
-                      <strong>{info.phone}</strong>{" "}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigator.clipboard
-                            .writeText(info.phone)
-                            .then(() => alert("Скопировано"))
-                        }
-                      >
-                        Копировать
-                      </button>
-                      <p>
-                        Проверь получателя и сумму перед переводом. Прикрепи чек
-                        в анкете ниже.
-                      </p>
-                    </>
-                  )}
-                </div>
+                <h2 aria-live="polite">Итого {money(total(ids))}</h2>
+                <p>
+                  После отправки откроется личная страница с реквизитами для
+                  оплаты.
+                </p>
                 <h3>Анкета участника</h3>
                 <label>
                   Имя и фамилия
@@ -242,7 +239,7 @@ function Home() {
                   Согласен на обработку данных и чека организаторами для
                   регистрации и сверки оплаты
                 </label>
-                <Upload />
+                <button>Создать заявку</button>
               </>
             )}
           </form>
@@ -284,7 +281,31 @@ function Status() {
             Скопировать ссылку
           </button>{" "}
           <button onClick={() => location.reload()}>Обновить</button>
-          {row.status === "retry" && (
+          {row.status === "pay" && (
+            <div className="payment">
+              {row.phone ? (
+                <>
+                  <small>ПЕРЕВОД KASPI</small>
+                  <h2>{money(row.amount)}</h2>
+                  <p>Получатель · {row.receiver}</p>
+                  <strong>{row.phone}</strong>{" "}
+                  <button
+                    onClick={() =>
+                      navigator.clipboard
+                        .writeText(row.phone)
+                        .then(() => alert("Скопировано"))
+                    }
+                  >
+                    Копировать
+                  </button>
+                  <p>Проверь сумму и получателя, затем прикрепи чек.</p>
+                </>
+              ) : (
+                <p>Реквизиты недоступны. Свяжись с организатором.</p>
+              )}
+            </div>
+          )}
+          {(row.status === "retry" || row.status === "pay") && (
             <form onSubmit={submit}>
               <p>{row.reason}</p>
               <Upload token={location.hash.slice(1)} />
@@ -345,30 +366,65 @@ function Admin() {
       settings: { venue: string; opened: number };
       log: { admin: string; action: string; entry: number; created: string }[];
     }>(),
+    [error, fail] = useState(""),
+    [limit, show] = useState(50),
     [q, search] = useState(""),
     [filter, select] = useState("");
   const load = () =>
     api("admin/list")
-      .then(set)
-      .catch(() => set(undefined));
+      .then((d) => {
+        set(d);
+        fail("");
+      })
+      .catch((e) => {
+        if (e.status === 401) {
+          set(undefined);
+          fail("");
+        } else fail(e.message);
+      });
   useEffect(() => {
     void load();
   }, []);
+  useEffect(() => {
+    if (!data) return;
+    const id = setInterval(load, 15000);
+    return () => clearInterval(id);
+  }, [!!data]);
   async function act(action: string, id?: number, extra = {}) {
     const reason =
-      action === "retry" ? prompt("Причина возврата участнику") : "";
+      action === "undo"
+        ? prompt("Почему отменяете подтверждение? Явка также будет снята.")
+        : action === "retry"
+          ? prompt("Причина возврата участнику")
+          : "";
     if (
-      (action === "retry" && !reason) ||
+      ((action === "retry" || action === "undo") && !reason?.trim()) ||
       (action === "ok" && !confirm("Поступление сверено в Kaspi?"))
     )
       return;
     try {
-      await api("admin/action", { action, id, reason, ...extra });
+      const result = await api("admin/action", {
+        action,
+        id,
+        reason,
+        ...extra,
+      });
+      if (action === "link")
+        prompt(
+          "Передайте ссылку только после проверки участника",
+          location.origin + "/status#" + result.token,
+        );
     } catch (e) {
       alert(e);
     }
     await load();
   }
+  if (!data && error)
+    return (
+      <section role="alert">
+        {error} <button onClick={load}>Повторить</button>
+      </section>
+    );
   if (!data)
     return (
       <section>
@@ -410,6 +466,10 @@ function Admin() {
   );
   return (
     <section>
+      <p>
+        <a href="/admin/draw">Барабан розыгрыша</a>
+      </p>
+      {error && <p role="alert">{error}</p>}
       <button onClick={() => act("logout")}>Выйти</button>{" "}
       <button onClick={load}>Обновить</button>
       <h2>ЗАЯВКИ / {data.rows.length}</h2>
@@ -442,7 +502,7 @@ function Admin() {
             />
             Открыть регистрацию
           </label>
-          {!data.ready && "Реквизиты пока скрыты. Заявки можно принимать."}
+          {!data.ready && "Без реквизитов открыть регистрацию нельзя."}
           <button>Сохранить</button>
         </form>
       </details>
@@ -457,7 +517,10 @@ function Admin() {
         ))}
       </select>
       <button onClick={() => csv(rows)}>CSV для Excel ({rows.length})</button>
-      {rows.map((r) => (
+      {rows.length > limit && (
+        <button onClick={() => show(limit + 50)}>Показать ещё 50</button>
+      )}
+      {rows.slice(0, limit).map((r) => (
         <div className="card" key={r.id}>
           <small>
             №{r.id} · {labels[r.status]}
@@ -469,16 +532,28 @@ function Admin() {
           <p>
             +{r.phone} · {r.races} · {money(r.amount)}
           </p>
-          <a href={"/api/admin/file/" + r.id}>Скачать чек</a>{" "}
+          <button onClick={() => act("link", r.id)}>Личная ссылка</button>{" "}
+          {r.status !== "pay" && (
+            <a href={"/api/admin/file/" + r.id}>Скачать чек</a>
+          )}{" "}
           {r.status === "waiting" ? (
             <>
               <button onClick={() => act("ok", r.id)}>Подтвердить</button>{" "}
               <button onClick={() => act("retry", r.id)}>Вернуть</button>
             </>
           ) : r.status === "ok" ? (
-            <button onClick={() => act("present", r.id)}>
-              {r.present ? "Пришёл" : "Отметить явку"}
-            </button>
+            <>
+              <button
+                onClick={() =>
+                  act("present", r.id, { present: r.present ? 0 : 1 })
+                }
+              >
+                {r.present ? "Снять явку" : "Отметить явку"}
+              </button>
+              <button onClick={() => act("undo", r.id)}>
+                Отменить подтверждение
+              </button>
+            </>
           ) : (
             r.reason
           )}

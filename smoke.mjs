@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { total } from "./races.ts";
-assert.equal(total([0, 2]), 7000);
-assert.equal(total([1, 2, 3]), 7000);
+assert.equal(total([0, 2]), 4000);
+assert.equal(total([1, 2, 3]), 4000);
 assert.equal(total([2, 3]), 3000);
 assert.equal(total([2]), 3000);
 assert.equal(total([0]), 4000);
 assert.equal(total([3]), 3000);
 const url = "http://127.0.0.1:8787/api/";
-for (const path of ["admin/list", "admin/file/1"]) {
+for (const path of ["admin/list", "admin/draw", "admin/file/1"]) {
   const r = await fetch(url + path);
   assert.equal(r.status, 401);
 }
@@ -21,4 +21,21 @@ assert.equal(
   ).status,
   403,
 );
+const stats = await (await fetch(url + "draw")).json();
+assert.deepEqual(Object.keys(stats).sort(), ["drawn", "total"]);
+assert.ok(stats.drawn >= 0 && stats.drawn <= 5);
+for (const [path, status] of [
+  ["admin/draw/spin", 401],
+  ["draw/join", 400],
+]) {
+  const r = await fetch(url + path, {
+    method: "POST",
+    headers: {
+      origin: new URL(url).origin,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  assert.equal(r.status, status);
+}
 console.log("OK");

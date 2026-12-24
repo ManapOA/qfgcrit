@@ -226,3 +226,12 @@ form {
 .digits {
   font: bold clamp(16px, 5vw, 24px) monospace;
 }
+
+@media (max-width: 520px) {
+  header {
+    flex-wrap: wrap;
+  }
+  header b {
+    flex-basis: 100%;
+  }
+}

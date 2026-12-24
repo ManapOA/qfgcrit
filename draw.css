@@ -1,0 +1,263 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  --lime: #c3ff20;
+  color: #f4f5ed;
+  font:
+    600 16px/1.5 Manrope,
+    sans-serif;
+  background: radial-gradient(ellipse at 22% 45%, #1b2016, transparent 60%);
+  min-height: 100vh;
+}
+header,
+main {
+  width: min(90%, 1200px);
+  margin: auto;
+}
+header,
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 0;
+}
+header {
+  border-bottom: 1px solid #393b36;
+}
+a,
+h1,
+h2,
+.drum b {
+  font:
+    700 28px/1.12 Oswald,
+    sans-serif;
+  color: inherit;
+  text-decoration: none;
+}
+span,
+em,
+small,
+strong {
+  color: var(--lime);
+}
+small {
+  font: bold 13px monospace;
+  letter-spacing: 1px;
+}
+.hero,
+.stage {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 6%;
+  align-items: center;
+}
+.hero {
+  min-height: calc(100svh - 80px);
+  padding: 60px 0;
+}
+.poster {
+  position: relative;
+  isolation: isolate;
+}
+.poster svg {
+  color: var(--lime);
+  opacity: 0.14;
+  position: absolute;
+  width: 89%;
+  right: -2%;
+  top: 50%;
+  transform: translateY(-50%) rotate(15deg);
+  z-index: -1;
+}
+h1 {
+  font-size: clamp(52px, 8.8vw, 118px);
+  letter-spacing: -0.045em;
+  line-height: 1;
+  margin: 22px 0 32px;
+  transform: skew(-7deg);
+  width: fit-content;
+}
+em {
+  font-style: normal;
+}
+.card {
+  background: #191b18;
+  border: 1px solid #383b33;
+  border-radius: 20px;
+  padding: clamp(20px, 3vw, 42px);
+  overflow-wrap: anywhere;
+}
+.login {
+  margin: 10vh auto;
+  max-width: 440px;
+}
+h2 {
+  font-size: clamp(26px, 3vw, 40px);
+  margin: 16px 0 26px;
+  overflow-wrap: anywhere;
+}
+label {
+  display: block;
+  font-size: 14px;
+  margin: 18px 0;
+}
+input,
+button {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  font: inherit;
+  padding: 16px;
+  border: 0;
+}
+input {
+  background: #101110;
+  color: white;
+  border: 1px solid #53554c;
+  margin-top: 8px;
+  font-size: 18px;
+}
+input:focus {
+  outline: 2px solid var(--lime);
+}
+button,
+summary {
+  cursor: pointer;
+}
+button {
+  background: var(--lime);
+  color: #101110;
+  font-size: 19px;
+  font-weight: bold;
+}
+button:hover {
+  filter: brightness(1.1);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+p {
+  color: #bcbeb6;
+  font-size: 14px;
+  margin: 16px 0 0;
+}
+.poster p {
+  font-size: 17px;
+  color: white;
+}
+[role="alert"] {
+  color: #ffa895;
+}
+.link {
+  width: auto;
+  padding: 6px;
+  background: none;
+  color: white;
+  font-size: 14px;
+}
+article {
+  text-align: center;
+  min-width: 0;
+  padding-bottom: 26px;
+}
+article button {
+  max-width: 400px;
+  margin: auto;
+}
+.drum {
+  width: min(100%, 56vh, 540px);
+  margin: auto;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.drum svg {
+  display: block;
+  width: 100%;
+}
+.drum b {
+  position: absolute;
+  background: var(--lime);
+  color: #101110;
+  display: grid;
+  place-items: center;
+  border: 5px solid #101110;
+  width: 22%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: clamp(19px, 3vw, 34px);
+}
+.drum:after {
+  content: "";
+  position: absolute;
+  top: -1%;
+  border-top: 34px solid #fff;
+  border-inline: 13px solid transparent;
+  filter: drop-shadow(0 3px 3px #0009);
+}
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 15px 0;
+  border-block-start: 1px solid #393b36;
+  font-size: 18px;
+}
+details {
+  margin-top: 24px;
+  color: #c3c7bc;
+}
+.list {
+  max-height: 180px;
+  overflow: auto;
+  margin-top: 10px;
+}
+@media (max-width: 800px) {
+  .hero,
+  .stage {
+    grid-template-columns: 100%;
+    gap: 28px;
+    padding: 20px 0 36px;
+    min-height: auto;
+  }
+  .poster {
+    padding: 24px 0;
+  }
+  .poster svg {
+    width: min(65%, 300px);
+    right: 0;
+  }
+  .poster p {
+    font-size: 14px;
+  }
+  h1 {
+    font-size: clamp(48px, 14vw, 80px);
+    margin: 12px 0 20px;
+  }
+  small {
+    font-size: 11px;
+  }
+  header a {
+    font-size: 23px;
+  }
+  .card {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  svg {
+    transition: none !important;
+  }
+}
+
+body {
+  overflow-x: clip;
+}
+
+@media (max-width: 800px) {
+  .poster svg {
+    right: 8%;
+  }
+}

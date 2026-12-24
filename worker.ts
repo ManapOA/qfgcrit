@@ -23,7 +23,7 @@ app.use("*", async (c, next) => {
   )
     return c.text("Недопустимый запрос", 403);
   if (
-    ["/api/login", "/api/entry"].includes(c.req.path) &&
+    ["/api/login", "/api/entry", "/api/draw/join"].includes(c.req.path) &&
     !(
       await c.env.LIMIT.limit({
         key: c.req.path + ":" + (c.req.header("CF-Connecting-IP") || "local"),
@@ -35,13 +35,10 @@ app.use("*", async (c, next) => {
 });
 app.get("/event", async (c) => {
   const s = await c.env.DB.prepare("SELECT * FROM settings").first();
-  const open = !!s?.opened;
+  const open = !!s?.opened && ready(c.env);
   return c.json({
     open,
     venue: s?.venue,
-    ...(open && ready(c.env)
-      ? { phone: c.env.PHONE, receiver: c.env.RECEIVER }
-      : {}),
   });
 });
 app.post("/entry", async (c) => {
@@ -55,7 +52,12 @@ app.post("/entry", async (c) => {
   const ids = f.getAll("race").map(Number);
   let old: string | null = null;
   if (!token) {
-    if (!(await db.prepare("SELECT id FROM settings WHERE opened=1").first()))
+    if (f.has("receipt"))
+      return c.text("Обновите страницу перед созданием заявки.", 409);
+    if (
+      !ready(c.env) ||
+      !(await db.prepare("SELECT id FROM settings WHERE opened=1").first())
+    )
       return c.text("Регистрация закрыта", 409);
     if (
       !/^7\d{10}$/.test(phone) ||
@@ -69,13 +71,37 @@ app.post("/entry", async (c) => {
       !field("agree")
     )
       return c.text("Проверьте телефон, имя и дисциплины", 400);
-  } else if (
-    !(old = await db
-      .prepare("SELECT receipt FROM entries WHERE token=? AND status='retry'")
-      .bind(token)
-      .first<string>("receipt"))
-  )
-    return c.text("Повторная отправка недоступна", 409);
+
+    const secret = crypto.randomUUID();
+    const result = await db
+      .prepare(
+        `INSERT OR IGNORE INTO entries(token,name,phone,city,races,amount,status)
+ SELECT ?,?,?,?,?,?,'pay' WHERE EXISTS (SELECT 1 FROM settings WHERE opened=1)`,
+      )
+      .bind(
+        secret,
+        field("name"),
+        phone,
+        field("city"),
+        ids.map((i) => races[i]).join(", "),
+        total(ids),
+      )
+      .run();
+    if (!result.meta.changes)
+      return c.text(
+        "Регистрация закрыта или номер уже зарегистрирован. Для восстановления ссылки свяжитесь с организатором.",
+        409,
+      );
+    return c.json({ token: secret });
+  }
+  const current = await db
+    .prepare(
+      "SELECT receipt FROM entries WHERE token=? AND status IN ('pay','retry')",
+    )
+    .bind(token)
+    .first<{ receipt: string | null }>();
+  if (!current) return c.text("Отправка недоступна", 409);
+  old = current.receipt;
   const file = f.get("receipt");
   if (!file || typeof file === "string" || file.size > 5242880)
     return c.text("Нужен чек до 5 МБ", 400);
@@ -88,35 +114,32 @@ app.post("/entry", async (c) => {
   ].findIndex((a) => a.every((n, i) => sig[i] === n));
   if (ext < 0) return c.text("Прикрепите PDF, JPG или PNG", 400);
   const key = crypto.randomUUID() + "." + ["pdf", "jpg", "png"][ext];
-  const secret = token || crypto.randomUUID();
+
   await c.env.FILES.put(key, bytes);
-  const result = await (
-    token
-      ? db
-          .prepare(
-            "UPDATE entries SET receipt=?,reason='',status='waiting' WHERE token=? AND status='retry'",
-          )
-          .bind(key, token)
-      : db
-          .prepare(
-            "INSERT OR IGNORE INTO entries(token,name,phone,city,races,amount,receipt) VALUES(?,?,?,?,?,?,?)",
-          )
-          .bind(
-            secret,
-            field("name"),
-            phone,
-            field("city"),
-            ids.map((i) => races[i]).join(", "),
-            total(ids),
-            key,
-          )
-  ).run();
-  if (!result.meta.changes) {
-    await c.env.FILES.delete(key);
-    return c.text("Заявка уже отправлена", 409);
+  try {
+    const result = await db
+      .prepare(
+        "UPDATE entries SET receipt=?,reason='',status='waiting' WHERE token=? AND status IN ('pay','retry') AND receipt IS ?",
+      )
+      .bind(key, token, old)
+      .run();
+    if (!result.meta.changes) {
+      await c.env.FILES.delete(key);
+      return c.text("Заявка уже отправлена", 409);
+    }
+  } catch (error) {
+    // Do not delete a receipt if the write succeeded but its response was lost.
+    if (
+      !(await db
+        .prepare("SELECT id FROM entries WHERE receipt=?")
+        .bind(key)
+        .first())
+    )
+      await c.env.FILES.delete(key);
+    throw error;
   }
   if (old) c.executionCtx.waitUntil(c.env.FILES.delete(old));
-  return c.json({ token: secret });
+  return c.json({ token });
 });
 app.get("/status", async (c) => {
   const row = await c.env.DB.prepare(
@@ -124,7 +147,14 @@ app.get("/status", async (c) => {
   )
     .bind(c.req.header("X-Token") || "")
     .first();
-  return row ? c.json(row) : c.text("Заявка не найдена", 404);
+  return row
+    ? c.json({
+        ...row,
+        ...((row.status === "pay" || row.status === "retry") && ready(c.env)
+          ? { phone: c.env.PHONE, receiver: c.env.RECEIVER }
+          : {}),
+      })
+    : c.text("Заявка не найдена", 404);
 });
 app.post("/login", async (c) => {
   const { user, password } = await c.req.json<{
@@ -141,6 +171,9 @@ app.post("/login", async (c) => {
   )
     return c.text("Ошибка входа", 401);
   const id = crypto.randomUUID();
+  await c.env.DB.prepare("DELETE FROM sessions WHERE expires<=?")
+    .bind(Date.now())
+    .run();
   await c.env.DB.prepare("INSERT INTO sessions VALUES(?,?,?)")
     .bind(id, user, Date.now() + 28800000)
     .run();
@@ -195,12 +228,13 @@ app.get("/admin/file/:id", async (c) => {
   });
 });
 app.post("/admin/action", async (c) => {
-  const { id, action, reason, venue, opened } = await c.req.json<{
+  const { id, action, reason, venue, opened, present } = await c.req.json<{
     id: number;
     action: string;
     reason: string;
     venue: string;
     opened: boolean;
+    present: number;
   }>();
   const db = c.env.DB;
   if (action === "logout") {
@@ -212,17 +246,32 @@ app.post("/admin/action", async (c) => {
     return c.json(true);
   }
   let stmt: D1PreparedStatement;
+  if (action === "link") {
+    const row = await db
+      .prepare("SELECT token FROM entries WHERE id=?")
+      .bind(id)
+      .first();
+    return row ? c.json(row) : c.notFound();
+  }
   if (action === "settings") {
+    if (opened && !ready(c.env))
+      return c.text("Сначала укажите реквизиты.", 400);
     stmt = db
       .prepare("UPDATE settings SET opened=?,venue=?")
       .bind(+!!opened, String(venue).slice(0, 180));
-  } else if (action === "present")
+  } else if (action === "present" && (present === 0 || present === 1))
     stmt = db
       .prepare(
-        "UPDATE entries SET present=1-present WHERE id=? AND status='ok'",
+        "UPDATE entries SET present=? WHERE id=? AND status='ok' AND present!=?",
+      )
+      .bind(present, id, present);
+  else if (action === "undo" && reason?.trim()) {
+    stmt = db
+      .prepare(
+        "UPDATE entries SET status='waiting',reason='',present=0 WHERE id=? AND status='ok'",
       )
       .bind(id);
-  else if (action === "ok" || action === "retry") {
+  } else if (action === "ok" || action === "retry") {
     if (action === "retry" && !reason?.trim())
       return c.text("Укажите причину", 400);
     stmt = db
@@ -237,8 +286,92 @@ app.post("/admin/action", async (c) => {
       .prepare(
         "INSERT INTO audit(admin,action,entry) SELECT ?,?,? WHERE changes()=1",
       )
-      .bind(c.get("admin"), action, id ?? null),
+      .bind(
+        c.get("admin"),
+        action === "undo" ? "undo " + reason.trim().slice(0, 300) : action,
+        id ?? null,
+      ),
   ]);
   return r.meta.changes ? c.json(true) : c.text("Обновите список", 409);
+});
+// Workers Builds may deploy without running D1 migrations. Only initialize the draw.
+let drawReady = false;
+for (const route of ["/draw", "/draw/join", "/admin/draw", "/admin/draw/spin"])
+  app.use(route, async (c, next) => {
+    if (!drawReady) {
+      await c.env.DB.prepare(
+        `CREATE TABLE IF NOT EXISTS draw_entries (
+  username TEXT PRIMARY KEY COLLATE NOCASE NOT NULL,
+  place INTEGER UNIQUE CHECK (place BETWEEN 1 AND 5)
+);`,
+      ).run();
+      drawReady = true;
+    }
+    await next();
+  });
+app.get("/draw", async (c) =>
+  c.json(
+    await c.env.DB.prepare(
+      "SELECT count(*) AS total, count(place) AS drawn FROM draw_entries",
+    ).first(),
+  ),
+);
+app.post("/draw/join", async (c) => {
+  const body = await c.req.json<{ username: string }>().catch(() => null);
+  const name =
+    typeof body?.username === "string"
+      ? body.username.trim().replace(/^@/, "")
+      : "";
+  if (!/^[a-zA-Z][a-zA-Z0-9_]{3,30}[a-zA-Z0-9]$/.test(name))
+    return c.text("Введите логин из 5–32 символов без ссылки на профиль.", 400);
+  const r = await c.env.DB.prepare(
+    `INSERT OR IGNORE INTO draw_entries(username)
+ SELECT ? WHERE NOT EXISTS (SELECT 1 FROM draw_entries WHERE place IS NOT NULL)`,
+  )
+    .bind(name)
+    .run();
+  if (!r.meta.changes)
+    return c.text("Этот логин уже участвует или приём заявок завершён.", 409);
+  return c.json({ username: name });
+});
+app.get("/admin/draw", async (c) =>
+  c.json(
+    (
+      await c.env.DB.prepare(
+        "SELECT username,place FROM draw_entries ORDER BY place,username",
+      ).all()
+    ).results,
+  ),
+);
+app.post("/admin/draw/spin", async (c) => {
+  const body = await c.req
+    .json<{ place: number; total: number }>()
+    .catch(() => ({ place: 0, total: 0 }));
+  const place = body?.place,
+    total = body?.total;
+  if (
+    !Number.isInteger(place) ||
+    place < 1 ||
+    place > 5 ||
+    !Number.isInteger(total) ||
+    total < 5
+  )
+    return c.text(
+      "Для розыгрыша нужны минимум 5 участников и свободное место.",
+      400,
+    );
+  // Check the displayed round and pool size in the same statement as the draw.
+  const winner = await c.env.DB.prepare(
+    `UPDATE draw_entries SET place=?
+ WHERE username=(SELECT username FROM draw_entries WHERE place IS NULL ORDER BY random() LIMIT 1)
+ AND (SELECT count(place) FROM draw_entries)=?
+ AND (SELECT count(*) FROM draw_entries)=?
+ RETURNING username,place`,
+  )
+    .bind(place, place - 1, total)
+    .first();
+  return winner
+    ? c.json(winner)
+    : c.text("Список изменился. Проверьте его и крутите снова.", 409);
 });
 export default app;
