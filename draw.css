@@ -270,3 +270,95 @@ body {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.hero {
+  gap: 46px 6%;
+  align-content: center;
+}
+.poster .raceDate {
+  margin-top: 6px;
+  color: var(--lime);
+}
+.rules {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+  padding-top: 30px;
+  border-top: 1px solid #393b36;
+}
+.rules h3 {
+  margin: 10px 0 0;
+  font:
+    700 24px Oswald,
+    sans-serif;
+}
+.rules p {
+  margin-top: 8px;
+}
+.rules a,
+.stream {
+  display: inline-block;
+  color: var(--lime);
+  font: inherit;
+  font-size: 14px;
+  margin-top: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.announcement {
+  background: #191b18;
+  padding: 16px 20px;
+  margin: 0 0 24px;
+  border-radius: 14px;
+}
+.announcement form {
+  max-width: 660px;
+}
+.announcement summary {
+  color: var(--lime);
+}
+.announcement input {
+  min-width: 0;
+  max-width: 100%;
+}
+.dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.dates label {
+  margin-bottom: 0;
+  min-width: 0;
+}
+.publish {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.publish input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--lime);
+}
+@media (max-width: 800px) {
+  .rules,
+  .dates {
+    grid-template-columns: 1fr;
+  }
+  .hero,
+  .rules {
+    gap: 24px;
+  }
+  .dates {
+    gap: 0;
+  }
+  .rules {
+    padding-bottom: 30px;
+  }
+  .poster .raceDate {
+    font-size: 14px;
+  }
+}

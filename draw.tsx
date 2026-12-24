@@ -8,7 +8,38 @@ import "@fontsource/manrope/cyrillic-600.css";
 import "./draw.css";
 
 type Row = { username: string; place: number | null };
-type Stats = { total: number; drawn: number };
+const phases = {
+  draft: "ДО АНОНСА",
+  scheduled: "СКОРО СТАРТ",
+  open: "ПРИЁМ ОТКРЫТ",
+  closed: "ПРИЁМ ЗАКРЫТ",
+  drawing: "ПРИЁМ ЗАКРЫТ",
+};
+type Stats = {
+  total: number;
+  drawn: number;
+  starts: string;
+  ends: string;
+  stream: string;
+  phase: keyof typeof phases;
+};
+type Info = Stats & { revision: number; announced: number };
+type Dashboard = { info: Info; rows: Row[] };
+const day = (s: string) =>
+  new Date(s).toLocaleDateString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+function period(s: Stats) {
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).formatRange(new Date(s.starts), new Date(s.ends));
+}
 async function api<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",
@@ -62,14 +93,24 @@ function Wheel() {
 
 function Join() {
   const [stats, setStats] = useState<Stats>();
-  const [joined, setJoined] = useState("");
+  const [joined, setJoined] = useState(() => {
+    try {
+      return localStorage.getItem("fixiecrit-2027-draw") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [offline, network] = useState(false);
   const [error, fail] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const refresh = () =>
       api<Stats>("draw")
-        .then(setStats)
-        .catch(() => fail("Не удалось загрузить данные. Обновите страницу."));
+        .then((s) => {
+          setStats(s);
+          network(false);
+        })
+        .catch(() => network(true));
     void refresh();
     const id = setInterval(refresh, 10000);
     return () => clearInterval(id);
@@ -84,7 +125,12 @@ function Join() {
         Object.fromEntries(new FormData(e.currentTarget)),
       );
       setJoined(result.username);
-      setStats(await api<Stats>("draw"));
+      try {
+        localStorage.setItem("fixiecrit-2027-draw", result.username);
+      } catch {}
+      void api<Stats>("draw")
+        .then(setStats)
+        .catch(() => network(true));
     } catch (e) {
       fail(message(e));
     } finally {
@@ -101,55 +147,226 @@ function Join() {
           <br />
           <em>СЛОТОВ</em>
         </h1>
-        <p>5 слотов на участие в критериуме FIXIECRIT 2027</p>
+
+        <p>5 бесплатных стартов на критериуме</p>
+        <p className="raceDate">10 января 2027 · Астана</p>
       </div>
       <section className="card">
         <small className="live">
-          {stats?.drawn ? "ПРИЁМ ЗАКРЫТ" : stats ? "ПРИЁМ ОТКРЫТ" : "ЗАГРУЗКА…"}{" "}
-          · {stats?.total ?? "—"} В СПИСКЕ
+          {stats ? phases[stats.phase] : "ЗАГРУЗКА…"}
+          {stats && stats.phase !== "draft"
+            ? " · " + stats.total + " В СПИСКЕ"
+            : ""}
         </small>
-        {stats?.drawn ? (
+        {stats && (
           <>
-            <h2>
-              {stats.drawn === 5 ? "Розыгрыш завершён" : "Барабан уже крутится"}
-            </h2>
-            <p>Победителей выбрано {stats.drawn} из 5.</p>
+            {stats.phase === "draft" ? (
+              <>
+                <h2>Скоро откроем приём</h2>
+                <p>
+                  Планируем принимать заявки <strong>{period(stats)}</strong>.
+                  После анонса здесь появится форма.
+                </p>
+              </>
+            ) : stats.phase === "scheduled" ? (
+              <>
+                <h2>Старт {day(stats.starts)}</h2>
+                <p>Приём заявок с 00:00 по времени Астаны.</p>
+              </>
+            ) : stats.drawn ? (
+              <>
+                <h2>
+                  {stats.drawn === 5 ? "Розыгрыш завершён" : "Розыгрыш идёт"}
+                </h2>
+                <p>Победителей выбрано {stats.drawn} из 5.</p>
+              </>
+            ) : stats.phase === "closed" ? (
+              <h2>Приём заявок завершён</h2>
+            ) : joined ? (
+              <div role="status">
+                <h2>Ты в списке!</h2>
+                <strong>@{joined}</strong>
+                <p>
+                  Загляни сюда за ссылкой на эфир. Оставь аккаунт открытым для
+                  сообщений.
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={join}>
+                <h2>Выиграй стартовый слот</h2>
+                <label>
+                  Логин в Telegram
+                  <input
+                    name="username"
+                    required
+                    placeholder="@username"
+                    maxLength={33}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                  />
+                </label>
+                <button disabled={busy || offline}>
+                  {busy ? "Отправляем…" : "Участвую"}
+                </button>
+              </form>
+            )}
+            {stats.phase !== "draft" && !stats.drawn && (
+              <p>
+                Заявки до 23:59 {day(stats.ends)} по времени Астаны или до
+                первого вращения барабана.
+              </p>
+            )}
+            {stats.stream ? (
+              <a
+                className="stream"
+                href={stats.stream}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Смотреть трансляцию ↗
+              </a>
+            ) : (
+              stats.drawn !== 5 && (
+                <p>Ссылка на трансляцию появится на этой странице.</p>
+              )
+            )}
           </>
-        ) : joined ? (
-          <div role="status">
-            <h2>Ты в списке!</h2>
-            <strong>@{joined}</strong>
-            <p>
-              Если выиграешь слот на критериум, организаторы напишут тебе в
-              Telegram.
-            </p>
-          </div>
-        ) : (
-          <form onSubmit={join}>
-            <h2>Выиграй слот на критериум</h2>
-            <label>
-              Логин в Telegram
-              <input
-                name="username"
-                required
-                placeholder="@username"
-                maxLength={33}
-                autoCapitalize="none"
-                spellCheck={false}
-              />
-            </label>
-            <button disabled={busy || !stats}>
-              {busy ? "Отправляем…" : "Участвую"}
-            </button>
-            <p>
-              Укажи свой @логин, без номера телефона. Он появится на барабане во
-              время розыгрыша.
-            </p>
-          </form>
+        )}
+        {offline && (
+          <p role="alert">Не удалось обновить данные. Проверь соединение.</p>
         )}
         {error && <p role="alert">{error}</p>}
       </section>
+      <section className="rules" aria-label="Условия розыгрыша">
+        <div>
+          <small>01 / УЧАСТИЕ</small>
+          <h3>Один логин — один шанс</h3>
+          <p>
+            Введи свой @username в Telegram и нажми «Участвую». Аккаунт должен
+            быть открытым, чтобы организатор мог тебе написать.
+          </p>
+        </div>
+        <div>
+          <small>02 / ПРЯМОЙ ЭФИР</small>
+          <h3>Пять победителей</h3>
+          <p>
+            Результаты объявим в прямом эфире. Твой логин будет виден на
+            барабане. Выиграть можно только один раз.
+          </p>
+        </div>
+        <div>
+          <small>03 / ВЫИГРЫШ</small>
+          <h3>Стартовый взнос в подарок</h3>
+          <p>
+            Организатор оплатит за тебя 4 000 ₸ и напишет в Telegram на
+            указанный логин. Переводить деньги не нужно.
+          </p>
+          <a href="/#rules">Требования к участникам гонки →</a>
+        </div>
+      </section>
     </main>
+  );
+}
+function Announcement({
+  info,
+  refresh,
+}: {
+  info: Info;
+  refresh: () => Promise<void>;
+}) {
+  const [notice, notify] = useState("");
+  const [saving, save] = useState(false);
+  async function publish(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const announced = Number(form.get("announced"));
+    if (
+      announced !== info.announced &&
+      !confirm(
+        announced
+          ? "Опубликовать анонс? В выбранные даты приём откроется автоматически."
+          : "Приостановить приём и скрыть ссылку? Заявки сохранятся.",
+      )
+    )
+      return;
+    save(true);
+    notify("");
+    try {
+      await api("admin/draw/settings", {
+        starts: form.get("starts") || info.starts,
+        ends: form.get("ends") || info.ends,
+        stream: form.get("stream"),
+        announced,
+        revision: info.revision,
+      });
+      await refresh();
+      notify("Настройки сохранены");
+    } catch (e) {
+      notify(message(e));
+    } finally {
+      save(false);
+    }
+  }
+  return (
+    <details className="announcement">
+      <summary>Анонс, даты и трансляция</summary>
+      <form onSubmit={publish} key={info.revision}>
+        <div className="dates">
+          <label>
+            Начало · 00:00
+            <input
+              name="starts"
+              type="date"
+              required
+              disabled={!!info.announced}
+              defaultValue={info.starts}
+            />
+          </label>
+          <label>
+            Окончание · 23:59
+            <input
+              name="ends"
+              type="date"
+              required
+              disabled={!!info.announced}
+              defaultValue={info.ends}
+            />
+          </label>
+        </div>
+        <p>
+          Время Астаны.{" "}
+          {info.announced
+            ? "Чтобы изменить даты, сначала снимите анонс."
+            : "До публикации анонса участие заблокировано."}
+        </p>
+        <label>
+          Ссылка на трансляцию (можно добавить позже)
+          <input
+            type="url"
+            name="stream"
+            placeholder="https://"
+            defaultValue={info.stream}
+            maxLength={1500}
+          />
+        </label>
+        {!info.drawn && (
+          <label className="publish">
+            <input
+              type="checkbox"
+              name="announced"
+              value="1"
+              defaultChecked={!!info.announced}
+            />{" "}
+            Опубликовать анонс и принимать заявки в указанные даты
+          </label>
+        )}
+        {info.drawn > 0 && <input type="hidden" name="announced" value="1" />}
+        <button disabled={saving}>
+          {saving ? "Сохраняем…" : "Сохранить настройки"}
+        </button>
+      </form>
+      {notice && <p role="status">{notice}</p>}
+    </details>
   );
 }
 function Drum({ pool, target }: { pool: Row[]; target?: Row }) {
@@ -213,14 +430,19 @@ function Drum({ pool, target }: { pool: Row[]; target?: Row }) {
 function Admin() {
   const [rows, set] = useState<Row[] | null>();
   const [error, fail] = useState("");
+  const [info, configure] = useState<Info>();
+  function accept(data: Dashboard) {
+    set(data.rows);
+    configure(data.info);
+  }
   const [target, spin] = useState<Row>();
   const [busy, lock] = useState(false);
   const version = useRef(0);
   async function load() {
     const v = ++version.current;
     try {
-      const data = await api<Row[]>("admin/draw");
-      if (v === version.current) set(data);
+      const data = await api<Dashboard>("admin/draw");
+      if (v === version.current) accept(data);
     } catch (e) {
       if (v !== version.current) return;
       if (e instanceof Error && "status" in e && e.status === 401) set(null);
@@ -281,11 +503,11 @@ function Admin() {
           <p>Загрузка…</p>
         )
       ) : rows === null ? (
-        <Login<Row[]>
+        <Login<Dashboard>
           path="draw"
           onSuccess={(rows) => {
             fail("");
-            set(rows);
+            accept(rows);
           }}
         />
       ) : (
@@ -295,7 +517,8 @@ function Admin() {
               ← Панель
             </a>
             <small>
-              {last ? "ПРИЁМ ЗАКРЫТ" : "ПРИЁМ ОТКРЫТ"} · ВСЕГО {rows.length}
+              {last ? "ПРИЁМ ЗАКРЫТ" : info && phases[info.phase]} · ВСЕГО{" "}
+              {rows.length}
             </small>
             <button
               className="link"
@@ -305,6 +528,12 @@ function Admin() {
               Выйти
             </button>
           </div>
+          {info && (
+            <Announcement
+              info={{ ...info, drawn: winners.length }}
+              refresh={load}
+            />
+          )}
           <div className="stage">
             <article>
               <Drum pool={pool} target={target} />
@@ -316,7 +545,13 @@ function Admin() {
                     : "Кому достанется слот?"}
               </h2>
               <button
-                disabled={busy || rows.length < 5 || winners.length === 5}
+                disabled={
+                  busy ||
+                  rows.length < 5 ||
+                  winners.length === 5 ||
+                  !info?.announced ||
+                  info.phase === "scheduled"
+                }
                 onClick={() => {
                   if (
                     last ||

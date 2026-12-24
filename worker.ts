@@ -406,7 +406,13 @@ app.post("/admin/action", async (c) => {
 });
 // Workers Builds may deploy without running D1 migrations. Only initialize the draw.
 let drawReady = false;
-for (const route of ["/draw", "/draw/join", "/admin/draw", "/admin/draw/spin"])
+for (const route of [
+  "/draw",
+  "/draw/join",
+  "/admin/draw",
+  "/admin/draw/spin",
+  "/admin/draw/settings",
+])
   app.use(route, async (c, next) => {
     if (!drawReady) {
       await c.env.DB.prepare(
@@ -415,17 +421,120 @@ for (const route of ["/draw", "/draw/join", "/admin/draw", "/admin/draw/spin"])
   place INTEGER UNIQUE CHECK (place BETWEEN 1 AND 5)
 );`,
       ).run();
+      await c.env.DB.batch([
+        c.env.DB.prepare(`CREATE TABLE IF NOT EXISTS draw_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  announced INTEGER NOT NULL DEFAULT 0,
+  starts TEXT NOT NULL DEFAULT '2027-01-06',
+  ends TEXT NOT NULL DEFAULT '2027-01-09',
+  stream TEXT NOT NULL DEFAULT '',
+  revision INTEGER NOT NULL DEFAULT 0
+);`),
+        c.env.DB.prepare(
+          "INSERT OR IGNORE INTO draw_settings (id) VALUES (1);",
+        ),
+      ]);
       drawReady = true;
     }
     await next();
   });
-app.get("/draw", async (c) =>
-  c.json(
-    await c.env.DB.prepare(
-      "SELECT count(*) AS total, count(place) AS drawn FROM draw_entries",
-    ).first(),
-  ),
-);
+
+// Compare calendar days in Astana (UTC+5), including the entire last day.
+function astanaDay() {
+  return new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+}
+function validDay(day: unknown): day is string {
+  return (
+    typeof day === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+    Number.isFinite(Date.parse(day)) &&
+    new Date(day).toISOString().slice(0, 10) === day
+  );
+}
+type Schedule = {
+  starts: string;
+  ends: string;
+  announced: number;
+  stream: string;
+  revision: number;
+};
+async function drawInfo(db: D1Database) {
+  const row = await db
+    .prepare(
+      `SELECT starts, ends, announced, stream, revision,
+ (SELECT count(*) FROM draw_entries) AS total,
+ (SELECT count(place) FROM draw_entries) AS drawn FROM draw_settings WHERE id=1`,
+    )
+    .first<Schedule & { total: number; drawn: number }>();
+  if (!row) throw Error("Missing draw settings");
+  const day = astanaDay();
+  const phase = row.drawn
+    ? "drawing"
+    : !row.announced
+      ? "draft"
+      : day < row.starts
+        ? "scheduled"
+        : day > row.ends
+          ? "closed"
+          : "open";
+  return { ...row, phase };
+}
+app.get("/draw", async (c) => {
+  const { total, drawn, phase, starts, ends, stream, announced } =
+    await drawInfo(c.env.DB);
+  return c.json({
+    total,
+    drawn,
+    phase,
+    starts,
+    ends,
+    stream: announced ? stream : "",
+  });
+});
+app.post("/admin/draw/settings", async (c) => {
+  const input = await c.req.json<Schedule>().catch(() => null);
+  if (
+    !input ||
+    !validDay(input.starts) ||
+    !validDay(input.ends) ||
+    input.starts > input.ends ||
+    ![0, 1].includes(input.announced) ||
+    !Number.isInteger(input.revision)
+  )
+    return c.text("Проверьте даты и статус анонса.", 400);
+  if (typeof input.stream !== "string" || input.stream.length > 1500)
+    return c.text("Проверьте ссылку.", 400);
+  const stream = input.stream.trim();
+  if (stream) {
+    try {
+      const url = new URL(stream);
+      if (url.protocol !== "https:" || url.username || url.password)
+        throw Error();
+    } catch {
+      return c.text("Укажите полную ссылку на эфир с https://", 400);
+    }
+  }
+  const result = await c.env.DB.prepare(
+    `UPDATE draw_settings SET announced=?,starts=?,ends=?,stream=?,revision=revision+1
+ WHERE id=1 AND revision=? AND
+ ((announced=0 AND NOT EXISTS(SELECT 1 FROM draw_entries WHERE place IS NOT NULL))
+ OR (starts=? AND ends=? AND (announced=? OR NOT EXISTS(SELECT 1 FROM draw_entries WHERE place IS NOT NULL))))`,
+  )
+    .bind(
+      input.announced,
+      input.starts,
+      input.ends,
+      stream,
+      input.revision,
+      input.starts,
+      input.ends,
+      input.announced,
+    )
+    .run();
+  if (!result.meta.changes)
+    return c.text("Настройки изменились. Обновите страницу.", 409);
+  return c.json(true);
+});
 app.post("/draw/join", async (c) => {
   const body = await c.req.json<{ username: string }>().catch(() => null);
   const name =
@@ -436,23 +545,30 @@ app.post("/draw/join", async (c) => {
     return c.text("Введите логин из 5–32 символов без ссылки на профиль.", 400);
   const r = await c.env.DB.prepare(
     `INSERT OR IGNORE INTO draw_entries(username)
- SELECT ? WHERE NOT EXISTS (SELECT 1 FROM draw_entries WHERE place IS NOT NULL)`,
+ SELECT ? FROM draw_settings WHERE id=1 AND announced=1 AND ? BETWEEN starts AND ends AND NOT EXISTS (SELECT 1 FROM draw_entries WHERE place IS NOT NULL)`,
   )
-    .bind(name)
+    .bind(name, astanaDay())
     .run();
-  if (!r.meta.changes)
-    return c.text("Этот логин уже участвует или приём заявок завершён.", 409);
+  if (!r.meta.changes) {
+    const current = await drawInfo(c.env.DB);
+    return c.text(
+      current.phase === "open"
+        ? "Этот логин уже участвует."
+        : "Приём заявок закрыт.",
+      409,
+    );
+  }
   return c.json({ username: name });
 });
-app.get("/admin/draw", async (c) =>
-  c.json(
-    (
-      await c.env.DB.prepare(
-        "SELECT username,place FROM draw_entries ORDER BY place,username",
-      ).all()
-    ).results,
-  ),
-);
+app.get("/admin/draw", async (c) => {
+  const info = await drawInfo(c.env.DB);
+  const rows = (
+    await c.env.DB.prepare(
+      "SELECT username,place FROM draw_entries ORDER BY place,username",
+    ).all()
+  ).results;
+  return c.json({ info, rows });
+});
 app.post("/admin/draw/spin", async (c) => {
   const body = await c.req
     .json<{ place: number; total: number }>()
@@ -474,11 +590,12 @@ app.post("/admin/draw/spin", async (c) => {
   const winner = await c.env.DB.prepare(
     `UPDATE draw_entries SET place=?
  WHERE username=(SELECT username FROM draw_entries WHERE place IS NULL ORDER BY random() LIMIT 1)
+ AND EXISTS(SELECT 1 FROM draw_settings WHERE id=1 AND announced=1 AND starts<=?)
  AND (SELECT count(place) FROM draw_entries)=?
  AND (SELECT count(*) FROM draw_entries)=?
  RETURNING username,place`,
   )
-    .bind(place, place - 1, total)
+    .bind(place, astanaDay(), place - 1, total)
     .first();
   return winner
     ? c.json(winner)
