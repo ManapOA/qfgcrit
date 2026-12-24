@@ -1,4 +1,4 @@
-import { Login } from "./Login";
+import { Login, setupError } from "./Login";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, type FormEvent } from "react";
 import "@fontsource/oswald/latin-700.css";
@@ -35,7 +35,13 @@ async function api(path: string, body?: unknown): Promise<any> {
   });
   if (!res.ok)
     throw Object.assign(
-      Error(res.status >= 500 ? "Сервис недоступен" : await res.text()),
+      Error(
+        res.status === 503 && path.startsWith("admin/")
+          ? setupError
+          : res.status >= 500
+            ? "Сервис недоступен"
+            : await res.text(),
+      ),
       { status: res.status },
     );
   return res.json();

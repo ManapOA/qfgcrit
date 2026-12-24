@@ -156,12 +156,29 @@ app.get("/status", async (c) => {
       })
     : c.text("Заявка не найдена", 404);
 });
+function organizers(raw: unknown): Record<string, string> | null {
+  try {
+    const entries = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!entries || typeof entries !== "object" || Array.isArray(entries))
+      return null;
+    const valid = Object.entries(entries).filter(
+      (item): item is [string, string] =>
+        item[0].trim().length > 0 &&
+        typeof item[1] === "string" &&
+        item[1].length >= 6,
+    );
+    return valid.length ? Object.fromEntries(valid) : null;
+  } catch {
+    return null;
+  }
+}
 app.post("/login", async (c) => {
   const { user, password } = await c.req.json<{
     user: string;
     password: string;
   }>();
-  const admins = JSON.parse(c.env.ADMINS || "{}");
+  const admins = organizers(c.env.ADMINS);
+  if (!admins) return c.text("Вход организаторов не настроен", 503);
   if (
     typeof user !== "string" ||
     !Object.hasOwn(admins, user) ||
@@ -187,12 +204,14 @@ app.post("/login", async (c) => {
   return c.json(true);
 });
 app.use("/admin/*", async (c, next) => {
+  const admins = organizers(c.env.ADMINS);
+  if (!admins) return c.text("Вход организаторов не настроен", 503);
   const user = await c.env.DB.prepare(
     "SELECT admin FROM sessions WHERE id=? AND expires>?",
   )
     .bind(getCookie(c, "session") || "", Date.now())
     .first<string>("admin");
-  if (!user || !Object.hasOwn(JSON.parse(c.env.ADMINS || "{}"), user))
+  if (!user || !Object.hasOwn(admins, user))
     return c.text("Войдите снова", 401);
   c.set("admin", user);
   await next();

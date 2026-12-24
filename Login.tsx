@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from "react";
+export const setupError =
+  "Вход организаторов не настроен. Проверьте секрет ADMINS в настройках действующего Worker и нажмите Deploy.";
 export function Login<T>({
   path,
   onSuccess,
@@ -33,11 +35,13 @@ export function Login<T>({
       });
       if (!login.ok) {
         fail(
-          login.status === 401
-            ? "Проверьте логин и пароль."
-            : login.status === 429
-              ? "Слишком много попыток. Повторите через минуту."
-              : "Не удалось войти. Код ответа " + login.status,
+          login.status === 503
+            ? setupError
+            : login.status === 401
+              ? "Проверьте логин и пароль."
+              : login.status === 429
+                ? "Слишком много попыток. Повторите через минуту."
+                : "Не удалось войти. Код ответа " + login.status,
         );
         return;
       }

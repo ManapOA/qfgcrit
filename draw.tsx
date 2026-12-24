@@ -1,4 +1,4 @@
-import { Login } from "./Login";
+import { Login, setupError } from "./Login";
 import { createRoot } from "react-dom/client";
 import { useState, useRef, useEffect, type FormEvent } from "react";
 import "@fontsource/oswald/latin-700.css";
@@ -18,9 +18,11 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   if (!res.ok)
     throw Object.assign(
       Error(
-        res.status >= 500
-          ? "Сервис недоступен. Обновите страницу."
-          : await res.text(),
+        res.status === 503 && path.startsWith("admin/")
+          ? setupError
+          : res.status >= 500
+            ? "Сервис недоступен. Обновите страницу."
+            : await res.text(),
       ),
       { status: res.status },
     );
@@ -273,7 +275,11 @@ function Admin() {
     <main>
       {error && <p role="alert">{error}</p>}
       {rows === undefined ? (
-        <p>Загрузка…</p>
+        error ? (
+          <button onClick={() => location.reload()}>Повторить</button>
+        ) : (
+          <p>Загрузка…</p>
+        )
       ) : rows === null ? (
         <Login<Row[]>
           path="draw"

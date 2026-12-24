@@ -7,9 +7,12 @@ assert.equal(total([2]), 3000);
 assert.equal(total([0]), 4000);
 assert.equal(total([3]), 3000);
 const url = "http://127.0.0.1:8787/api/";
+const denied = process.argv.includes("--no-admins") ? 503 : 401;
 for (const path of ["admin/list", "admin/draw", "admin/file/1"]) {
   const r = await fetch(url + path);
-  assert.equal(r.status, 401);
+  assert.equal(r.status, denied);
+  if (denied === 503)
+    assert.equal(await r.text(), "Вход организаторов не настроен");
 }
 assert.equal((await fetch(url + "status")).status, 404);
 assert.equal(
@@ -25,7 +28,7 @@ const stats = await (await fetch(url + "draw")).json();
 assert.deepEqual(Object.keys(stats).sort(), ["drawn", "total"]);
 assert.ok(stats.drawn >= 0 && stats.drawn <= 5);
 for (const [path, status] of [
-  ["admin/draw/spin", 401],
+  ["admin/draw/spin", denied],
   ["draw/join", 400],
 ]) {
   const r = await fetch(url + path, {
