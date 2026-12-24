@@ -166,7 +166,7 @@ app.post("/login", async (c) => {
     typeof user !== "string" ||
     !Object.hasOwn(admins, user) ||
     typeof password !== "string" ||
-    password.length < 16 ||
+    password.length < 6 ||
     admins[user] !== password
   )
     return c.text("Ошибка входа", 401);
