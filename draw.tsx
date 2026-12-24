@@ -96,9 +96,9 @@ function Join() {
         <h1>
           РОЗЫГРЫШ
           <br />
-          <em>ПРИЗОВ</em>
+          <em>СЛОТОВ</em>
         </h1>
-        <p>5 победителей · Один шанс на каждый логин</p>
+        <p>5 слотов на участие в критериуме FIXIECRIT 2027</p>
       </div>
       <section className="card">
         <small className="live">
@@ -116,11 +116,14 @@ function Join() {
           <div role="status">
             <h2>Ты в списке!</h2>
             <strong>@{joined}</strong>
-            <p>Если выиграешь, организаторы напишут тебе в Telegram.</p>
+            <p>
+              Если выиграешь слот на критериум, организаторы напишут тебе в
+              Telegram.
+            </p>
           </div>
         ) : (
           <form onSubmit={join}>
-            <h2>Участвуй в розыгрыше</h2>
+            <h2>Выиграй слот на критериум</h2>
             <label>
               Логин в Telegram
               <input
@@ -328,7 +331,7 @@ function Admin() {
                   ? "Выбираем…"
                   : last
                     ? "@" + last.username
-                    : "Кто выиграет?"}
+                    : "Кому достанется слот?"}
               </h2>
               <button
                 disabled={busy || rows.length < 5 || winners.length === 5}
@@ -361,6 +364,7 @@ function Admin() {
             <section className="card">
               <small>РЕЗУЛЬТАТЫ / {winners.length} ИЗ 5</small>
               <h2>Победители</h2>
+              <p>5 слотов на участие в критериуме</p>
               {Array.from({ length: 5 }, (_, i) => (
                 <div className="slot" key={i}>
                   <small>0{i + 1}</small>
@@ -382,7 +386,7 @@ function Admin() {
     </main>
   );
 }
-document.title = "FIXIECRIT 2027 — Розыгрыш";
+document.title = "FIXIECRIT 2027 — Розыгрыш 5 слотов на критериум";
 createRoot(document.getElementById("root")!).render(
   <>
     <header>

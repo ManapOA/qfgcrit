@@ -126,7 +126,7 @@ function Home() {
         <b>
           FIXIE<span>CRIT</span> 2027
         </b>
-        <a href="/draw">Розыгрыш</a>
+        <a href="/draw">Розыгрыш слотов</a>
         <a href="#rules">Регламент</a>
         <a href="#join">Заявка</a>
       </header>
