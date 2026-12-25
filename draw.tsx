@@ -1,4 +1,4 @@
-import { Wheel } from "./Wheel";
+import { Chainring } from "./Chainring";
 import { api } from "./shared";
 import { Login } from "./Login";
 import { createRoot } from "react-dom/client";
@@ -92,7 +92,7 @@ function Join() {
   return (
     <main className="giveaway">
       <div className="intro">
-        <Wheel />
+        <Chainring />
         <h1>
           Розыгрыш <em>5 слотов</em>
         </h1>

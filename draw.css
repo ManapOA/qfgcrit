@@ -224,15 +224,10 @@ details {
   padding: clamp(42px, 8vh, 88px) 0;
   overflow: clip;
 }
-.intro svg {
-  position: absolute;
+.intro .chainring {
   width: 52%;
   right: -10%;
   top: 50%;
-  translate: 0 -50%;
-  opacity: 0.075;
-  color: var(--quiet);
-  z-index: -1;
 }
 .intro h1 {
   font:
@@ -372,7 +367,7 @@ details {
   .intro h1 {
     font-size: clamp(32px, 9.6vw, 52px);
   }
-  .intro svg {
+  .intro .chainring {
     width: 65%;
     right: -20%;
   }
@@ -394,9 +389,6 @@ details {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .intro svg {
-    animation: coast 4s ease-out;
-  }
   .guide details[open] :is(p, ol) {
     animation: unfold 0.2s ease-out;
   }

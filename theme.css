@@ -172,11 +172,6 @@ button:disabled {
       background-color 0.2s ease,
       filter 0.2s ease;
   }
-  @keyframes coast {
-    from {
-      transform: rotate(-35deg);
-    }
-  }
   @keyframes unfold {
     from {
       opacity: 0;
@@ -199,4 +194,35 @@ input[type="file"]::file-selector-button {
   border-radius: 5px;
   margin-right: 10px;
   cursor: pointer;
+}
+
+.chainring {
+  position: absolute;
+  width: 58%;
+  right: -8%;
+  top: 50%;
+  translate: 0 -50%;
+  rotate: -18deg;
+  color: var(--accent);
+  opacity: 0.115;
+  z-index: -1;
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .chainring {
+    width: 94%;
+    right: -39%;
+    top: 38%;
+    opacity: 0.075;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chainring {
+    animation: engage 4.8s cubic-bezier(0.18, 0.65, 0.25, 1);
+  }
+  @keyframes engage {
+    from {
+      rotate: -128deg;
+    }
+  }
 }
