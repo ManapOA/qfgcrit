@@ -39,7 +39,9 @@ function period(s: Stats) {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
-  }).formatRange(new Date(s.starts), new Date(s.ends));
+  })
+    .formatRange(new Date(s.starts), new Date(s.ends))
+    .replace(/\sг\.$/, "");
 }
 async function api<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch("/api/" + path, {
@@ -93,7 +95,6 @@ function Wheel() {
 }
 
 function Join() {
-  const regulations = useRef<HTMLDetailsElement>(null);
   const [stats, setStats] = useState<Stats>();
   const [joined, setJoined] = useState(() => {
     try {
@@ -140,74 +141,53 @@ function Join() {
     }
   }
   return (
-    <main className="hero" id="giveaway">
-      <div className="poster">
+    <main className="giveaway">
+      <div className="intro">
         <Wheel />
-        <small>FIXIECRIT / 2027</small>
         <h1>
-          РОЗЫГРЫШ
-          <br />
-          <em>СЛОТОВ</em>
+          Розыгрыш <em>5 слотов</em>
         </h1>
-
-        <p>5 бесплатных стартов на критериуме</p>
-        <p className="raceDate">10 января 2027 · 12:00 · Астана</p>
-        <a
-          className="raceJump"
-          href="#race"
-          onClick={() => {
-            if (regulations.current) regulations.current.open = true;
-          }}
-        >
-          О гонке и регламент ↓
-        </a>
+        <p>Выиграй бесплатный старт на критериуме.</p>
       </div>
-      <section className="card">
-        <small className="live">
-          {stats ? phases[stats.phase] : "ЗАГРУЗКА…"}
-          {stats && stats.phase !== "draft"
-            ? " · " + stats.total + " В СПИСКЕ"
-            : ""}
-        </small>
+      <section className="entry" aria-label="Участие в розыгрыше">
+        {!stats && !offline && <p>Загрузка…</p>}
         {stats && (
           <>
-            {stats.phase === "draft" ? (
+            {stats.phase === "draft" || stats.phase === "scheduled" ? (
               <>
-                <h2>Скоро откроем приём</h2>
+                <h2>
+                  {stats.phase === "draft"
+                    ? "Заявки пока не принимаем"
+                    : "Приём заявок с " + day(stats.starts)}
+                </h2>
                 <p>
-                  Планируем принимать заявки <strong>{period(stats)}</strong>.
-                  После анонса здесь появится форма.
+                  {stats.phase === "draft"
+                    ? "Планируем принимать заявки " +
+                      period(stats) +
+                      ". Форма появится здесь после анонса."
+                    : "Форма откроется в 00:00 по времени Астаны."}
                 </p>
-              </>
-            ) : stats.phase === "scheduled" ? (
-              <>
-                <h2>Старт {day(stats.starts)}</h2>
-                <p>Приём заявок с 00:00 по времени Астаны.</p>
               </>
             ) : stats.drawn ? (
               <>
                 <h2>
                   {stats.drawn === 5 ? "Розыгрыш завершён" : "Розыгрыш идёт"}
                 </h2>
-                <p>Победителей выбрано {stats.drawn} из 5.</p>
+                <p>Выбрано победителей: {stats.drawn} из 5.</p>
               </>
             ) : stats.phase === "closed" ? (
               <h2>Приём заявок завершён</h2>
             ) : joined ? (
               <div role="status">
-                <h2>Ты в списке!</h2>
-                <strong>@{joined}</strong>
-                <p>
-                  Загляни сюда за ссылкой на эфир. Оставь аккаунт открытым для
-                  сообщений.
-                </p>
+                <h2>Ты в списке, @{joined}!</h2>
+                <p>Проверь, что тебе можно написать в Telegram.</p>
               </div>
             ) : (
               <form onSubmit={join}>
-                <h2>Выиграй стартовый слот</h2>
-                <label>
-                  Логин в Telegram
+                <label htmlFor="username">Логин в Telegram</label>
+                <div className="entryRow">
                   <input
+                    id="username"
                     name="username"
                     required
                     placeholder="@username"
@@ -215,103 +195,87 @@ function Join() {
                     autoCapitalize="none"
                     spellCheck={false}
                   />
-                </label>
-                <button disabled={busy || offline}>
-                  {busy ? "Отправляем…" : "Участвую"}
-                </button>
+                  <button disabled={busy || offline}>
+                    {busy ? "Отправляем…" : "Участвовать"}
+                  </button>
+                </div>
+                <p>Один логин — один шанс. Аккаунт должен быть открытым.</p>
               </form>
             )}
-            {stats.phase !== "draft" && !stats.drawn && (
-              <p>
-                Заявки до 23:59 {day(stats.ends)} по времени Астаны или до
-                первого вращения барабана.
+            {stats.phase === "open" && (
+              <p className="deadline">
+                До 23:59 {day(stats.ends)} по Астане или до первого вращения
+                барабана. В списке: {stats.total}.
               </p>
             )}
             {stats.stream ? (
               <a
-                className="stream"
+                className="broadcast"
                 href={stats.stream}
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                Смотреть трансляцию ↗
+                Смотреть трансляцию
               </a>
             ) : (
-              stats.drawn !== 5 && (
-                <p>Ссылка на трансляцию появится на этой странице.</p>
-              )
+              stats.phase !== "draft" &&
+              stats.drawn !== 5 && <p>Ссылка на эфир появится здесь.</p>
             )}
           </>
         )}
         {offline && (
-          <p role="alert">Не удалось обновить данные. Проверь соединение.</p>
+          <p role="alert">Проверь соединение. Не удалось обновить данные.</p>
         )}
         {error && <p role="alert">{error}</p>}
       </section>
-      <section className="rules" aria-label="Условия розыгрыша">
-        <div>
-          <small>01 / УЧАСТИЕ</small>
-          <h3>Один логин — один шанс</h3>
+      <div className="guide">
+        <details>
+          <summary>Как проходит розыгрыш?</summary>
           <p>
-            Введи свой @username в Telegram и нажми «Участвую». Аккаунт должен
-            быть открытым, чтобы организатор мог тебе написать.
+            Введи свой @username в Telegram и нажми «Участвовать». Оставь
+            аккаунт открытым для сообщений.
           </p>
-        </div>
-        <div>
-          <small>02 / ПРЯМОЙ ЭФИР</small>
-          <h3>Пять победителей</h3>
+          {stats && (
+            <p>
+              {stats.phase === "draft"
+                ? "Планируемый период приёма заявок"
+                : "Период приёма заявок"}{" "}
+              — {period(stats)}. Первое вращение барабана закрывает приём.
+            </p>
+          )}
           <p>
-            Результаты объявим в прямом эфире. Твой логин будет виден на
-            барабане. Выиграть можно только один раз.
+            В прямом эфире выберем пять победителей. Твой логин будет виден на
+            барабане. Выиграть можно только один раз.{" "}
+            {stats?.stream ? "" : "Ссылку на эфир опубликуем на этой странице."}
           </p>
-        </div>
-        <div>
-          <small>03 / ВЫИГРЫШ</small>
-          <h3>Связь с победителями</h3>
           <p>
             Если выиграешь, организатор свяжется с тобой в Telegram по
             указанному логину.
           </p>
-        </div>
-      </section>
-      <section className="raceInfo" id="race" aria-labelledby="raceName">
-        <div>
-          <small>О ГОНКЕ</small>
-          <h2 id="raceName">
-            FIXIE<span>CRIT</span> 2027
-          </h2>
+        </details>
+        <details id="race">
+          <summary>О гонке и локации</summary>
+          <p>
+            10 января 2027 года в 12:00 по Астане. Крытый паркинг на территории
+            Назарбаев Университета.
+          </p>
           <p>
             Кольцевая гонка на велосипедах с фиксированной передачей. Мужской и
             женский зачёты.
           </p>
-          <p>
-            <strong>10 января · 12:00 по Астане</strong>
-            <br />
-            Крытый паркинг на территории Назарбаев Университета
-          </p>
-          <a
-            className="raceJump"
-            href={raceMap}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Открыть в 2ГИС ↗
+          <a href={raceMap} target="_blank" rel="noopener noreferrer">
+            Открыть в 2ГИС
           </a>
-        </div>
-        <div>
-          <details ref={regulations}>
-            <summary>Регламент гонки</summary>
-            <ol>
-              {raceRules.map((rule) => (
-                <li key={rule}>{rule}</li>
-              ))}
-            </ol>
-          </details>
-          <a className="raceJump" href="#giveaway">
-            К розыгрышу ↑
-          </a>
-        </div>
-      </section>
+        </details>
+        <details>
+          <summary>Регламент гонки</summary>
+          <ol>
+            {raceRules.map((rule) => (
+              <li key={rule}>{rule}</li>
+            ))}
+          </ol>
+        </details>
+      </div>
     </main>
   );
 }
@@ -652,16 +616,25 @@ function Admin() {
   );
 }
 document.title = "FIXIECRIT 2027 — Розыгрыш 5 слотов на критериум";
+const isAdmin = /^\/admin\/draw\/?$/.test(location.pathname);
 createRoot(document.getElementById("root")!).render(
-  <>
-    <header>
-      <a href="/draw">
-        FIXIE<span>CRIT</span>
-      </a>
-      <small>
-        2027 / {location.pathname.startsWith("/admin") ? "БАРАБАН" : "РОЗЫГРЫШ"}
-      </small>
-    </header>
-    {/^\/admin\/draw\/?$/.test(location.pathname) ? <Admin /> : <Join />}
-  </>,
+  isAdmin ? (
+    <>
+      <header>
+        <a href="/draw">
+          FIXIE<span>CRIT</span>
+        </a>
+        <small>2027 / БАРАБАН</small>
+      </header>
+      <Admin />
+    </>
+  ) : (
+    <div className="publicDraw">
+      <header>
+        <a href="/draw">FIXIECRIT 2027</a>
+        <div>Астана, 10 января</div>
+      </header>
+      <Join />
+    </div>
+  ),
 );
