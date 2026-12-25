@@ -20,7 +20,7 @@ import { useState, useEffect, type FormEvent } from "react";
 import "./style.css";
 import { races, fee, total } from "./races";
 
-import { Wheel } from "./Wheel";
+import { FixedGear } from "./FixedGear";
 function Countdown() {
   const [now, setNow] = useState(Date.now);
   const interval = now < raceStart ? 1000 : now < dayEnd ? 60000 : 0;
@@ -133,7 +133,6 @@ function Home() {
         </nav>
       </header>
       <section className="hero">
-        <Wheel />
         <article>
           <h1>
             Критериум <em>в Астане</em>
@@ -160,6 +159,7 @@ function Home() {
             </a>
           </div>
         </article>
+        <FixedGear />
       </section>
       <aside>
         Призовой фонд <strong>свыше 500 000 ₸</strong>
