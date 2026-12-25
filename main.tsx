@@ -10,31 +10,80 @@ import "@fontsource/manrope/latin-600.css";
 import "@fontsource/manrope/cyrillic-600.css";
 import "./style.css";
 import { races, fee, total } from "./races";
+
+const raceStart = Date.parse("2027-01-10T12:00:00+05:00");
+const dayEnd = Date.parse("2027-01-11T00:00:00+05:00");
+
+function Countdown() {
+  const [now, setNow] = useState(Date.now);
+  const interval = now < raceStart ? 1000 : now < dayEnd ? 60000 : 0;
+  useEffect(() => {
+    if (!interval) return;
+    const tick = () => setNow(Date.now());
+    const id = window.setInterval(tick, interval);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [interval]);
+  if (now >= raceStart)
+    return (
+      <small>{now < dayEnd ? "ГОНКА СТАРТОВАЛА" : "ГОНКА ЗАВЕРШЕНА"}</small>
+    );
+  const left = Math.ceil((raceStart - now) / 1000);
+  const values = [
+    Math.floor(left / 86400),
+    Math.floor(left / 3600) % 24,
+    Math.floor(left / 60) % 60,
+    left % 60,
+  ];
+  return (
+    <div
+      className="countdown"
+      role="timer"
+      aria-label="До старта гонки по времени Астаны"
+    >
+      <div>ДО СТАРТА</div>
+      <div className="digitsRow">
+        {["дни", "часы", "минуты", "секунды"].map((unit, i) => (
+          <div key={unit}>
+            <b key={values[i]}>{String(values[i]).padStart(2, "0")}</b>
+            {unit}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Wheel() {
   return (
     <svg viewBox="-250 -250 500 500" aria-hidden="true">
-      <g fill="none" stroke="currentColor">
-        <circle r="216" strokeWidth="45" />
-        <circle r="245" strokeWidth="3" />
-        {Array.from({ length: 32 }, (_, i) => (
-          <path
-            key={i}
-            transform={"rotate(" + i * 11.25 + ")"}
-            d="M-18 10L0 -195M18 10L0 -195"
-            strokeWidth="1.4"
-          />
-        ))}
-        <circle r="33" strokeWidth="13" strokeDasharray="7 4" />
-        <circle r="19" strokeWidth="7" />
-      </g>
-      <g fill="#101110">
-        {Array.from({ length: 24 }, (_, i) => (
-          <path
-            key={i}
-            transform={"rotate(" + i * 15 + ")"}
-            d="M0 -239h6l-19 46h-6z"
-          />
-        ))}
+      <g className="spokes">
+        <g fill="none" stroke="currentColor">
+          <circle r="216" strokeWidth="45" />
+          <circle r="245" strokeWidth="3" />
+          {Array.from({ length: 32 }, (_, i) => (
+            <path
+              key={i}
+              transform={"rotate(" + i * 11.25 + ")"}
+              d="M-18 10L0 -195M18 10L0 -195"
+              strokeWidth="1.4"
+            />
+          ))}
+          <circle r="33" strokeWidth="13" strokeDasharray="7 4" />
+          <circle r="19" strokeWidth="7" />
+        </g>
+        <g fill="#101110">
+          {Array.from({ length: 24 }, (_, i) => (
+            <path
+              key={i}
+              transform={"rotate(" + i * 15 + ")"}
+              d="M0 -239h6l-19 46h-6z"
+            />
+          ))}
+        </g>
       </g>
     </svg>
   );
@@ -115,13 +164,14 @@ function Home() {
           <h1>
             FIXIE<span>CRIT</span> 2027
           </h1>
-          <h2>10 ЯНВАРЯ · АСТАНА</h2>
+          <h2>10 ЯНВАРЯ · 12:00 · АСТАНА</h2>
           <p>
             Крытый паркинг на территории
             <br />
             Назарбаев Университета
           </p>
           {info?.venue && <p>{info.venue}</p>}
+          <Countdown />
           <div className="heroLinks">
             <a className="btn" href={info?.open ? "#join" : tg}>
               {info?.open ? "Зарегистрироваться" : "Записаться в Telegram ↗"}
