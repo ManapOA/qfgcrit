@@ -7,6 +7,12 @@ assert.equal(total([2]), 3000);
 assert.equal(total([0]), 4000);
 assert.equal(total([3]), 3000);
 const url = "http://127.0.0.1:8787/api/";
+for (const path of ["/", "/draw", "/status", "/admin", "/admin/draw"]) {
+  const page = await fetch(new URL(path, url));
+  assert.equal(page.status, 200, path);
+  assert.match(page.headers.get("content-type") ?? "", /^text\/html/, path);
+  assert.match(await page.text(), /id="root"/, path);
+}
 const denied = process.argv.includes("--no-admins") ? 503 : 401;
 for (const path of ["admin/list", "admin/draw", "admin/file/1"]) {
   const r = await fetch(url + path);
