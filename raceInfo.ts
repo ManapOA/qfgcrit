@@ -1,3 +1,6 @@
+export const raceStart = Date.parse("2027-01-10T12:00:00+05:00");
+export const dayEnd = Date.parse("2027-01-11T00:00:00+05:00");
+export const organizer = "https://t.me/degradaationn";
 export const raceMap = "https://go.2gis.com/Vt7UH";
 export const raceRules = [
   "Шлем обязателен на протяжении всей гонки.",

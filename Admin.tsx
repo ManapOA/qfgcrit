@@ -109,7 +109,7 @@ function EntryDialog({
     >
       <div className="sheet">
         <div className="between">
-          <small>ЗАЯВКА №{r.id}</small>
+          <small>Заявка №{r.id}</small>
           <button className="soft" aria-label="Закрыть" onClick={close}>
             ✕
           </button>
@@ -218,7 +218,7 @@ export function Admin() {
   const load = async () => {
     const v = ++version.current;
     try {
-      const result = await api("admin/list");
+      const result = await api<NonNullable<typeof data>>("admin/list");
       if (v !== version.current) return;
       set(result);
       fail("");
@@ -229,13 +229,13 @@ export function Admin() {
           second: "2-digit",
         }),
       );
-    } catch (e: any) {
+    } catch (e) {
       if (v !== version.current) return;
-      if (e.status === 401) {
+      if (e instanceof Error && "status" in e && e.status === 401) {
         set(undefined);
         fail("");
         open(undefined);
-      } else fail(e.message);
+      } else fail(e instanceof Error ? e.message : "Ошибка соединения");
     }
   };
   useEffect(() => {
@@ -271,7 +271,11 @@ export function Admin() {
     if (busy) return false;
     lock(true);
     try {
-      const result = await api("admin/action", { action, id, ...extra });
+      const result = await api<{ token: string }>("admin/action", {
+        action,
+        id,
+        ...extra,
+      });
       if (action === "link")
         prompt(
           "Передайте ссылку только после проверки участника",
@@ -337,7 +341,7 @@ export function Admin() {
     ? [
         ["", "Допущены", paid.length],
         ["here", "Пришли", here],
-        ["away", "Ещё не пришли", paid.length - here],
+        ["away", "Ожидаем", paid.length - here],
       ]
     : [
         ["", "Все заявки", data.rows.length],
@@ -354,7 +358,7 @@ export function Admin() {
     <div className="desk layout">
       <nav aria-label="Панель организатора">
         <a className="brand" href="/">
-          FIXIE<span>CRIT</span> <i>2027</i>
+          FIXIECRIT 2027
         </a>
         <div className={"links" + (expanded ? " expanded" : "")}>
           {(Object.keys(pages) as Page[])
@@ -389,7 +393,6 @@ export function Admin() {
       <div className="work">
         <div className="between heading">
           <div>
-            <div className="eyebrow">ПАНЕЛЬ ОРГАНИЗАТОРА</div>
             <h2>{pages[active][0]}</h2>
           </div>
           <div className="sync">
@@ -507,7 +510,7 @@ export function Admin() {
                 <input
                   type="search"
                   aria-label="Поиск"
-                  placeholder="Имя, телефон, город или №"
+                  placeholder="Имя, телефон или №"
                   value={q}
                   onChange={(e) => {
                     search(e.target.value);

@@ -1,20 +1,18 @@
-import { Login, setupError } from "./Login";
+import { Wheel } from "./Wheel";
+import { api } from "./shared";
+import { Login } from "./Login";
 import { createRoot } from "react-dom/client";
 import { useState, useRef, useEffect, type FormEvent } from "react";
-import "@fontsource/oswald/latin-700.css";
-import "@fontsource/oswald/cyrillic-700.css";
-import "@fontsource/manrope/latin-600.css";
-import "@fontsource/manrope/cyrillic-600.css";
 import "./draw.css";
 import { raceMap, raceRules } from "./raceInfo";
 
 type Row = { username: string; place: number | null };
 const phases = {
-  draft: "ДО АНОНСА",
-  scheduled: "СКОРО СТАРТ",
-  open: "ПРИЁМ ОТКРЫТ",
-  closed: "ПРИЁМ ЗАКРЫТ",
-  drawing: "ПРИЁМ ЗАКРЫТ",
+  draft: "До анонса",
+  scheduled: "Скоро старт",
+  open: "Приём открыт",
+  closed: "Приём закрыт",
+  drawing: "Приём закрыт",
 };
 type Stats = {
   total: number;
@@ -43,57 +41,8 @@ function period(s: Stats) {
     .formatRange(new Date(s.starts), new Date(s.ends))
     .replace(/\sг\.$/, "");
 }
-async function api<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch("/api/" + path, {
-    method: body ? "POST" : "GET",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok)
-    throw Object.assign(
-      Error(
-        res.status === 503 && path.startsWith("admin/")
-          ? setupError
-          : res.status >= 500
-            ? "Сервис недоступен. Обновите страницу."
-            : await res.text(),
-      ),
-      { status: res.status },
-    );
-  return res.json();
-}
 const message = (e: unknown) =>
   e instanceof Error ? e.message : "Ошибка соединения";
-function Wheel() {
-  return (
-    <svg viewBox="-250 -250 500 500" aria-hidden="true">
-      <g fill="none" stroke="currentColor">
-        <circle r="216" strokeWidth="45" />
-        <circle r="245" strokeWidth="3" />
-        {Array.from({ length: 32 }, (_, i) => (
-          <path
-            key={i}
-            transform={"rotate(" + i * 11.25 + ")"}
-            d="M-18 10L0 -195M18 10L0 -195"
-            strokeWidth="1.4"
-          />
-        ))}
-        <circle r="33" strokeWidth="13" strokeDasharray="7 4" />
-        <circle r="19" strokeWidth="7" />
-      </g>
-      <g fill="#101110">
-        {Array.from({ length: 24 }, (_, i) => (
-          <path
-            key={i}
-            transform={"rotate(" + i * 15 + ")"}
-            d="M0 -239h6l-19 46h-6z"
-          />
-        ))}
-      </g>
-    </svg>
-  );
-}
-
 function Join() {
   const [stats, setStats] = useState<Stats>();
   const [joined, setJoined] = useState(() => {
@@ -347,9 +296,11 @@ function Announcement({
         </div>
         <p>
           Время Астаны.{" "}
-          {info.announced
-            ? "Чтобы изменить даты, сначала снимите анонс."
-            : "До публикации анонса участие заблокировано."}
+          {info.drawn
+            ? "После начала розыгрыша можно изменить только ссылку на эфир."
+            : info.announced
+              ? "Чтобы изменить даты, сначала снимите анонс."
+              : "До публикации анонса участие заблокировано."}
         </p>
         <label>
           Ссылка на трансляцию (можно добавить позже)
@@ -398,7 +349,7 @@ function Drum({ pool, target }: { pool: Row[]; target?: Row }) {
         }}
         aria-hidden="true"
       >
-        <circle r="196" fill="#30332b" />
+        <circle r="196" fill="var(--edge)" />
         {pool.map((r, i) => {
           const a = (step * Math.PI) / 360,
             x = 191 * Math.sin(a),
@@ -408,8 +359,8 @@ function Drum({ pool, target }: { pool: Row[]; target?: Row }) {
               {n > 1 && (
                 <path
                   d={`M0 0 L${-x} ${y} A191 191 0 0 1 ${x} ${y} Z`}
-                  fill={i % 2 ? "#33392b" : "#21241f"}
-                  stroke="#707565"
+                  fill={i % 2 ? "var(--soft)" : "var(--field)"}
+                  stroke="var(--edge)"
                   strokeWidth=".7"
                 />
               )}
@@ -425,7 +376,7 @@ function Drum({ pool, target }: { pool: Row[]; target?: Row }) {
                     720 / Math.min(n, 60),
                     223 / (r.username.length + 1),
                   )}
-                  fill={i % 2 ? "white" : "#c3ff20"}
+                  fill={i % 2 ? "var(--ink)" : "var(--accent)"}
                 >
                   @{r.username}
                 </text>
@@ -433,7 +384,7 @@ function Drum({ pool, target }: { pool: Row[]; target?: Row }) {
             </g>
           );
         })}
-        <circle r="192" fill="none" stroke="#c3ff20" strokeWidth="4" />
+        <circle r="192" fill="none" stroke="var(--accent)" strokeWidth="4" />
       </svg>
       <b>{pool.length}</b>
     </div>
@@ -529,7 +480,7 @@ function Admin() {
               ← Панель
             </a>
             <small>
-              {last ? "ПРИЁМ ЗАКРЫТ" : info && phases[info.phase]} · ВСЕГО{" "}
+              {last ? "Приём закрыт" : info && phases[info.phase]} · Всего{" "}
               {rows.length}
             </small>
             <button
@@ -591,9 +542,9 @@ function Admin() {
               )}
             </article>
             <section className="card">
-              <small>РЕЗУЛЬТАТЫ / {winners.length} ИЗ 5</small>
+              <small>{winners.length} из 5 слотов</small>
               <h2>Победители</h2>
-              <p>5 слотов на участие в критериуме</p>
+
               {Array.from({ length: 5 }, (_, i) => (
                 <div className="slot" key={i}>
                   <small>0{i + 1}</small>
@@ -615,16 +566,17 @@ function Admin() {
     </main>
   );
 }
-document.title = "FIXIECRIT 2027 — Розыгрыш 5 слотов на критериум";
+
 const isAdmin = /^\/admin\/draw\/?$/.test(location.pathname);
+document.title = isAdmin
+  ? "Барабан · FIXIECRIT 2027"
+  : "FIXIECRIT 2027 — Розыгрыш 5 слотов на критериум";
 createRoot(document.getElementById("root")!).render(
   isAdmin ? (
     <>
       <header>
-        <a href="/draw">
-          FIXIE<span>CRIT</span>
-        </a>
-        <small>2027 / БАРАБАН</small>
+        <a href="/draw">FIXIECRIT 2027</a>
+        <small>Барабан розыгрыша</small>
       </header>
       <Admin />
     </>

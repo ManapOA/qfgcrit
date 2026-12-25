@@ -1,0 +1,202 @@
+:root {
+  color-scheme: dark;
+  --paper: #141513;
+  --ink: #f2f0eb;
+  --quiet: #b6b8b1;
+  --accent: #c5d6af;
+  --edge: #383a35;
+  --field: #1e201d;
+  --panel: #1a1c19;
+  --soft: #292c27;
+  --tint: #293026;
+  --warning: #ffb297;
+  --display: Oswald, sans-serif;
+  font:
+    600 16px/1.5 Manrope,
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100svh;
+  overflow-x: clip;
+}
+h1,
+h2,
+h3,
+p,
+ol {
+  margin: 0;
+}
+h1,
+h2 {
+  font: 700 clamp(30px, 3vw, 40px)/1.15 var(--display);
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+h3 {
+  font-size: 18px;
+}
+p {
+  color: var(--quiet);
+  margin-top: 12px;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 4px;
+}
+button,
+summary,
+select {
+  cursor: pointer;
+}
+button,
+input,
+select,
+textarea,
+.btn {
+  color: inherit;
+  font: inherit;
+  border-radius: 7px;
+  padding: 12px 15px;
+  min-height: 44px;
+  max-width: 100%;
+}
+input:not([type="checkbox"]),
+select,
+textarea {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--edge);
+  background: var(--field);
+  min-width: 0;
+}
+input::placeholder {
+  color: var(--quiet);
+}
+input[type="checkbox"] {
+  accent-color: var(--accent);
+  min-height: 0;
+  width: 19px;
+  height: 19px;
+  margin: 0 8px 0 0;
+  vertical-align: middle;
+}
+label {
+  display: block;
+  margin: 16px 0;
+}
+label input:not([type="checkbox"]) {
+  margin-top: 7px;
+}
+button,
+.btn {
+  display: inline-block;
+  border: 0;
+  text-decoration: none;
+  background: var(--accent);
+  color: var(--paper);
+  text-align: center;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.link {
+  background: none;
+  color: var(--accent);
+  padding: 8px 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+[role="alert"] {
+  color: var(--warning);
+}
+.brand,
+.wordmark {
+  font: 700 22px/1.2 var(--display);
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: -0.04em;
+}
+.login {
+  max-width: 400px;
+  margin: auto;
+}
+.login > p:first-child {
+  font: 700 19px var(--display);
+  margin: 0 0 15px;
+}
+.login h2 {
+  font-size: 32px;
+  margin: 0 0 26px;
+}
+.login label {
+  font-size: 14px;
+}
+.login input {
+  font-size: 16px;
+}
+.login button {
+  width: 100%;
+  margin-top: 10px;
+}
+@media (hover: hover) {
+  button:not(:disabled):hover,
+  .btn:hover {
+    filter: brightness(1.09);
+  }
+  a:hover,
+  summary:hover {
+    color: var(--ink);
+  }
+  a.btn:hover {
+    color: var(--paper);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  .btn,
+  a,
+  summary {
+    transition:
+      color 0.2s ease,
+      background-color 0.2s ease,
+      filter 0.2s ease;
+  }
+  @keyframes coast {
+    from {
+      transform: rotate(-35deg);
+    }
+  }
+  @keyframes unfold {
+    from {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+  }
+}
+fieldset {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+input[type="file"]::file-selector-button {
+  font: inherit;
+  background: var(--soft);
+  color: var(--ink);
+  border: 0;
+  padding: 8px;
+  border-radius: 5px;
+  margin-right: 10px;
+  cursor: pointer;
+}

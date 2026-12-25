@@ -1,19 +1,7 @@
 .desk {
-  --border: #343732;
-  --dim: #b1b5ad;
-  --panel: #191b19;
-  color: #f5f6f1;
-  font:
-    600 14px/1.5 Manrope,
-    sans-serif;
+  font-size: 14px;
   min-height: 100svh;
-  background: #101110;
   overflow-wrap: anywhere;
-  color-scheme: dark;
-}
-.desk *:focus-visible {
-  outline: 2px solid var(--lime);
-  outline-offset: 3px;
 }
 .desk.layout {
   display: grid;
@@ -25,8 +13,8 @@
   height: 100svh;
   display: flex;
   flex-direction: column;
-  background: #151715;
-  border-right: 1px solid var(--border);
+  background: var(--panel);
+  border-right: 1px solid var(--edge);
   padding: 32px 16px;
   overflow: auto;
 }
@@ -38,14 +26,10 @@
     700 26px Oswald,
     sans-serif;
   letter-spacing: -1px;
-  color: white;
+  color: var(--ink);
   margin: 0 10px 40px;
 }
-.desk .brand i {
-  font: 12px monospace;
-  color: var(--dim);
-  letter-spacing: 0;
-}
+
 .desk .links {
   display: grid;
   gap: 6px;
@@ -53,7 +37,7 @@
 .desk .links a,
 .desk .exit {
   border-radius: 9px;
-  color: var(--dim);
+  color: var(--quiet);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -61,12 +45,12 @@
 }
 .desk .links a:hover,
 .desk .exit:hover {
-  background: #282b26;
-  color: white;
+  background: var(--soft);
+  color: var(--ink);
 }
 .desk .links [aria-current="page"] {
-  background: #2c361e;
-  color: var(--lime);
+  background: var(--tint);
+  color: var(--accent);
 }
 .desk .links svg {
   position: static;
@@ -84,8 +68,8 @@
 .desk .links b {
   margin-left: auto;
   font: 700 12px monospace;
-  color: #171911;
-  background: var(--lime);
+  color: var(--paper);
+  background: var(--accent);
   padding: 3px 6px;
   border-radius: 6px;
 }
@@ -109,14 +93,11 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-.desk .eyebrow,
 .desk th {
   font:
-    700 11px Manrope,
+    600 13px Manrope,
     sans-serif;
-  color: var(--dim);
-  text-transform: uppercase;
-  letter-spacing: 1.2px;
+  color: var(--quiet);
 }
 .desk h2 {
   font:
@@ -133,13 +114,13 @@
   margin-bottom: 28px;
 }
 .desk .sync a {
-  color: var(--dim);
+  color: var(--quiet);
   font-size: 13px;
 }
 .desk .sync .enabled,
 .desk a:hover,
 .desk .plain {
-  color: var(--lime);
+  color: var(--accent);
 }
 .desk button,
 .desk input,
@@ -155,8 +136,8 @@
   min-height: 44px;
 }
 .desk button {
-  background: var(--lime);
-  color: #151714;
+  background: var(--accent);
+  color: var(--paper);
   cursor: pointer;
 }
 .desk button:disabled {
@@ -166,9 +147,9 @@
 .desk .soft,
 .desk .link,
 .desk .receipt {
-  background: #272a26;
-  border-color: #3a3e38;
-  color: #eff1eb;
+  background: var(--soft);
+  border-color: var(--edge);
+  color: var(--ink);
   text-decoration: none;
 }
 .desk button:not(:disabled):hover,
@@ -184,17 +165,17 @@
   border: 0;
 }
 .desk .plain {
-  color: var(--lime);
+  color: var(--accent);
   margin-left: 14px;
 }
 .desk .danger,
 .desk [role="alert"] {
-  color: #ffa68e;
+  color: var(--warning);
 }
 .desk .name {
   font-weight: 800;
   font-size: 15px;
-  color: white;
+  color: var(--ink);
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -204,7 +185,7 @@
 }
 .desk .panel,
 .desk .metrics > * {
-  border: 1px solid var(--border);
+  border: 1px solid var(--edge);
   border-radius: 15px;
   background: var(--panel);
   padding: 24px;
@@ -217,14 +198,14 @@
 }
 .desk .metrics > * {
   flex: 1;
-  color: var(--dim);
+  color: var(--quiet);
   text-align: left;
   padding: 18px 20px;
   font-size: 13px;
 }
 .desk .metrics b {
   display: block;
-  color: #fff;
+  color: var(--ink);
   font:
     700 clamp(24px, 2.3vw, 36px) Oswald,
     sans-serif;
@@ -232,22 +213,22 @@
   margin-top: 9px;
 }
 .desk .metrics [aria-pressed="true"] {
-  border-color: #94bf36;
-  background: linear-gradient(115deg, #303d20, #1c2118);
+  border-color: var(--accent);
+  background: var(--tint);
 }
 .desk .metrics [aria-pressed="true"] b {
-  color: var(--lime);
+  color: var(--accent);
 }
 .desk input:not([type="checkbox"]),
 .desk select,
 .desk textarea {
   width: 100%;
-  background: #111310;
-  color: white;
-  border-color: #393d37;
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--edge);
 }
 .desk input::placeholder {
-  color: #979c93;
+  color: var(--quiet);
 }
 .desk label input:not([type="checkbox"]),
 .desk textarea {
@@ -270,7 +251,7 @@
 }
 .desk .filters {
   padding: 0 18px 15px;
-  color: var(--dim);
+  color: var(--quiet);
 }
 .desk table {
   border-collapse: collapse;
@@ -281,7 +262,7 @@
 .desk td,
 .desk th {
   padding: 14px 12px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--edge);
 }
 .desk th {
   background: #20231f;
@@ -289,7 +270,7 @@
 .desk td:first-child,
 .desk th:first-child {
   padding-left: 20px;
-  color: var(--dim);
+  color: var(--quiet);
 }
 .desk td:last-child {
   padding-right: 18px;
@@ -303,7 +284,7 @@
 .desk td:nth-child(2) div,
 .desk time,
 .desk p {
-  color: var(--dim);
+  color: var(--quiet);
 }
 .desk td:nth-child(3) {
   max-width: 200px;
@@ -344,7 +325,7 @@
 }
 .desk .empty {
   text-align: center;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--edge);
   padding: clamp(32px, 7vw, 84px) 20px;
 }
 .desk .team {
@@ -369,7 +350,7 @@
   display: grid;
   grid-template-columns: 160px minmax(80px, 1fr) 3fr;
   gap: 12px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--edge);
   padding: 16px 0;
 }
 .desk.gate {
@@ -395,7 +376,7 @@
   left: 50%;
   transform: translateX(-50%);
   padding: 14px 22px;
-  background: var(--lime);
+  background: var(--accent);
   color: black;
   z-index: 5;
   border-radius: 12px;
@@ -405,7 +386,7 @@
   padding: 0;
   width: min(94vw, 460px);
   background: var(--panel);
-  color: white;
+  color: var(--ink);
   border: 1px solid #41453e;
   border-radius: 18px;
   max-height: 92svh;
@@ -426,7 +407,7 @@ body:has(.desk dialog[open]) {
 }
 .desk .bill {
   margin: 22px 0;
-  background: #111310;
+  background: var(--paper);
   padding: 16px;
   border-radius: 10px;
 }
@@ -460,7 +441,7 @@ body:has(.desk dialog[open]) {
     padding: 14px 4%;
     gap: 10px;
     border: 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--edge);
   }
   .desk .links {
     display: flex;
@@ -499,7 +480,7 @@ body:has(.desk dialog[open]) {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
     padding: 16px;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--edge);
     align-items: center;
   }
   .desk tbody tr td:nth-child(n) {
@@ -521,7 +502,7 @@ body:has(.desk dialog[open]) {
   }
   .desk td:nth-child(3) {
     grid-column: 1;
-    color: var(--dim);
+    color: var(--quiet);
   }
   .desk td:last-child {
     grid-column: 2;
@@ -535,22 +516,22 @@ body:has(.desk dialog[open]) {
 @media (max-width: 720px) {
   .desk .links {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
     gap: 3px;
   }
   .desk .links a {
     display: flex;
-    flex-direction: column;
+    min-height: 44px;
     justify-content: center;
     gap: 4px;
-    padding: 8px 0;
-    font-size: 11px;
+    padding: 4px 0;
+    font-size: 12px;
     position: relative;
   }
   .desk .links b {
-    position: absolute;
-    top: 4px;
-    right: 8px;
+    margin: 0;
+    padding: 2px 4px;
   }
   .desk .metrics {
     display: grid;
@@ -559,8 +540,8 @@ body:has(.desk dialog[open]) {
     margin-bottom: 14px;
   }
   .desk .heading {
-    gap: 14px;
-    margin-bottom: 18px;
+    gap: 6px;
+    margin-bottom: 12px;
   }
   .desk .sync {
     width: 100%;
@@ -568,9 +549,7 @@ body:has(.desk dialog[open]) {
   .desk .sync a {
     font-size: 12px;
   }
-  .desk .eyebrow {
-    display: none;
-  }
+
   .desk .tools {
     padding: 12px;
     gap: 8px;
@@ -595,13 +574,7 @@ body:has(.desk dialog[open]) {
   .desk .logrow div {
     grid-column: 1/-1;
   }
-  .desk .metrics > * {
-    padding: 12px;
-    font-size: 12px;
-  }
-  .desk .metrics b {
-    font-size: 23px;
-  }
+
   .desk .panel:not(.roster) {
     padding: 18px;
   }
@@ -621,28 +594,19 @@ body:has(.desk dialog[open]) {
   .desk .compact {
     display: block;
     color: #dae0d4;
-    background: #292c27;
+    background: var(--soft);
     padding: 8px;
-  }
-  .desk .links {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    align-items: center;
-  }
-  .desk .links a {
-    min-height: 44px;
-    flex-direction: row;
-    padding: 4px 0;
   }
   .desk .links svg {
     display: none;
   }
-  .desk .links b {
-    position: static;
-    margin: 0;
-    padding: 2px 4px;
-  }
+
   .desk .links:not(.expanded) a:nth-child(n + 4) {
     display: none;
+  }
+  .desk .links:not(.expanded):has(a:nth-child(n + 4)[aria-current]) .compact {
+    background: var(--tint);
+    color: var(--accent);
   }
   .desk .links.expanded {
     grid-template-columns: repeat(3, 1fr);
@@ -656,17 +620,23 @@ body:has(.desk dialog[open]) {
   .desk .work {
     padding-top: 10px;
   }
-  .desk .heading {
-    gap: 6px;
-    margin-bottom: 12px;
-  }
+
   .desk .sync button {
     background: none;
     border: 0;
     padding: 4px;
     min-height: 36px;
   }
+  .desk .metrics:has(> :last-child:nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .desk .metrics:has(> :last-child:nth-child(3)) > button {
+    display: grid;
+    gap: 6px;
+    align-content: space-between;
+  }
   .desk .metrics > * {
+    font-size: 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;

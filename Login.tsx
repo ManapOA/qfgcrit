@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
-export const setupError =
-  "Вход организаторов не настроен. Проверьте секрет ADMIN_TOKEN в настройках действующего Worker и нажмите Deploy.";
+import { setupError } from "./shared";
 export function Login<T>({
   path,
   onSuccess,
@@ -70,13 +69,9 @@ export function Login<T>({
     }
   }
   return (
-    <form
-      className={path === "draw" ? "card login" : undefined}
-      onSubmit={submit}
-    >
-      <h2>
-        {path === "draw" ? "Вход организатора" : "FIXIECRIT 2027 / ОРГАНИЗАТОР"}
-      </h2>
+    <form className="login" onSubmit={submit}>
+      <p>FIXIECRIT 2027</p>
+      <h2>Вход организатора</h2>
       <label>
         Логин
         <input

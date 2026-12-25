@@ -45,9 +45,8 @@ export function Sponsors() {
   }
   return (
     <section className="wide" id="sponsors">
-      <small>04 / ПАРТНЁРЫ ГОНКИ</small>
       <div className="partnersHead">
-        <h2>СПОНСОРЫ</h2>
+        <h2>Спонсоры</h2>
         <div>
           <button aria-label="Листать назад" onClick={() => scroll(-1)}>
             ←

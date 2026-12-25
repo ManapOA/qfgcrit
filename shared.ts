@@ -1,4 +1,5 @@
-import { setupError } from "./Login";
+export const setupError =
+  "Вход организаторов не настроен. Проверьте секрет ADMIN_TOKEN в настройках действующего Worker и нажмите Deploy.";
 export type Entry = {
   id: number;
   name: string;
@@ -6,11 +7,14 @@ export type Entry = {
   city: string;
   races: string;
   amount: number;
-  receiver?: string;
   status: string;
   reason: string;
   present: number;
 };
+export type ApplicationStatus = Pick<
+  Entry,
+  "id" | "races" | "amount" | "status" | "reason"
+> & { phone?: string; receiver?: string };
 export type Info = { open: boolean; venue: string };
 export const labels: Record<string, string> = {
   waiting: "На проверке",
@@ -19,10 +23,18 @@ export const labels: Record<string, string> = {
   retry: "Нужен новый чек",
 };
 export const money = (n: number) => n.toLocaleString("ru-RU") + " ₸";
-export async function api(path: string, body?: unknown): Promise<any> {
+export async function api<T = unknown>(
+  path: string,
+  body?: unknown,
+): Promise<T> {
   const res = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",
-    headers: path === "status" ? { "X-Token": location.hash.slice(1) } : {},
+    headers:
+      path === "status"
+        ? { "X-Token": location.hash.slice(1) }
+        : body && !(body instanceof FormData)
+          ? { "Content-Type": "application/json" }
+          : {},
     body: body instanceof FormData ? body : JSON.stringify(body),
   });
   if (!res.ok)

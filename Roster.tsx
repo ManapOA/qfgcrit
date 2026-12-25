@@ -11,7 +11,7 @@ export function Participants() {
   const [error, fail] = useState(false);
   const [all, expand] = useState(false);
   function load() {
-    api("participants")
+    api<PublicRider[]>("participants")
       .then((data) => {
         set(data);
         fail(false);
@@ -34,8 +34,7 @@ export function Participants() {
   );
   return (
     <section id="participants" className="wide">
-      <small>03 / СТАРТОВЫЙ СПИСОК</small>
-      <h2>УЧАСТНИКИ {list && <span> / {list.length}</span>}</h2>
+      <h2>Участники {list && <span> / {list.length}</span>}</h2>
       {error && (
         <p role="alert">
           Не удалось обновить список.{" "}

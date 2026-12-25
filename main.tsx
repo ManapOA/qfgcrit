@@ -1,20 +1,26 @@
-import { raceRules, raceMap } from "./raceInfo";
+import {
+  raceRules,
+  raceMap,
+  raceStart,
+  dayEnd,
+  organizer as tg,
+} from "./raceInfo";
 import { Sponsors } from "./Sponsors";
 import { Participants } from "./Roster";
 import { Admin } from "./Admin";
-import { api, money, labels, type Entry, type Info } from "./shared";
+import {
+  api,
+  money,
+  labels,
+  type ApplicationStatus,
+  type Info,
+} from "./shared";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, type FormEvent } from "react";
-import "@fontsource/oswald/latin-700.css";
-import "@fontsource/oswald/cyrillic-700.css";
-import "@fontsource/manrope/latin-600.css";
-import "@fontsource/manrope/cyrillic-600.css";
 import "./style.css";
 import { races, fee, total } from "./races";
 
-const raceStart = Date.parse("2027-01-10T12:00:00+05:00");
-const dayEnd = Date.parse("2027-01-11T00:00:00+05:00");
-
+import { Wheel } from "./Wheel";
 function Countdown() {
   const [now, setNow] = useState(Date.now);
   const interval = now < raceStart ? 1000 : now < dayEnd ? 60000 : 0;
@@ -30,7 +36,7 @@ function Countdown() {
   }, [interval]);
   if (now >= raceStart)
     return (
-      <small>{now < dayEnd ? "ГОНКА СТАРТОВАЛА" : "ГОНКА ЗАВЕРШЕНА"}</small>
+      <small>{now < dayEnd ? "Гонка стартовала" : "Гонка завершена"}</small>
     );
   const left = Math.ceil((raceStart - now) / 1000);
   const values = [
@@ -45,7 +51,7 @@ function Countdown() {
       role="timer"
       aria-label="До старта гонки по времени Астаны"
     >
-      <div>ДО СТАРТА</div>
+      <div>До старта</div>
       <div className="digitsRow">
         {["дни", "часы", "минуты", "секунды"].map((unit, i) => (
           <div key={unit}>
@@ -58,71 +64,42 @@ function Countdown() {
   );
 }
 
-function Wheel() {
-  return (
-    <svg viewBox="-250 -250 500 500" aria-hidden="true">
-      <g className="spokes">
-        <g fill="none" stroke="currentColor">
-          <circle r="216" strokeWidth="45" />
-          <circle r="245" strokeWidth="3" />
-          {Array.from({ length: 32 }, (_, i) => (
-            <path
-              key={i}
-              transform={"rotate(" + i * 11.25 + ")"}
-              d="M-18 10L0 -195M18 10L0 -195"
-              strokeWidth="1.4"
-            />
-          ))}
-          <circle r="33" strokeWidth="13" strokeDasharray="7 4" />
-          <circle r="19" strokeWidth="7" />
-        </g>
-        <g fill="#101110">
-          {Array.from({ length: 24 }, (_, i) => (
-            <path
-              key={i}
-              transform={"rotate(" + i * 15 + ")"}
-              d="M0 -239h6l-19 46h-6z"
-            />
-          ))}
-        </g>
-      </g>
-    </svg>
-  );
-}
-function Upload({ token }: { token: string }) {
-  return (
-    <>
-      <input type="hidden" name="token" value={token} />
-      <label>
-        Чек · PDF, JPG или PNG до 5 МБ
-        <input
-          name="receipt"
-          type="file"
-          accept=".pdf,.jpg,.jpeg,.png"
-          required
-        />
-      </label>
-      <button>Отправить чек</button>
-    </>
-  );
-}
-async function submit(e: FormEvent<HTMLFormElement>) {
-  e.preventDefault();
-  const form = e.currentTarget;
-  const btn = form.querySelector("button[type=submit],button:not([type])")!;
-  btn.setAttribute("disabled", "");
-  try {
-    const data = new FormData(form);
-    const { token } = await api("entry", data);
+function EntryForm({
+  children,
+  receipt = false,
+}: {
+  children: React.ReactNode;
+  receipt?: boolean;
+}) {
+  const [busy, lock] = useState(false);
+  const [error, fail] = useState("");
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    lock(true);
+    fail("");
     try {
-      localStorage.setItem("lastEntry", token);
-    } catch {}
-    location.replace("/status#" + token);
-    if (location.pathname === "/status") location.reload();
-  } catch (err) {
-    alert(err);
-    btn.removeAttribute("disabled");
+      const { token } = await api<{ token: string }>(
+        "entry",
+        new FormData(e.currentTarget),
+      );
+      try {
+        localStorage.setItem("lastEntry", token);
+      } catch {}
+      if (receipt) location.reload();
+      else location.replace("/status#" + token);
+    } catch (err) {
+      fail(err instanceof Error ? err.message : "Не удалось отправить заявку.");
+      lock(false);
+    }
   }
+  return (
+    <form onSubmit={submit}>
+      <fieldset disabled={busy}>{children}</fieldset>
+      {busy && <p role="status">Отправляем…</p>}
+      {error && <p role="alert">{error}</p>}
+    </form>
+  );
 }
 function savedToken() {
   try {
@@ -131,7 +108,6 @@ function savedToken() {
     return null;
   }
 }
-const tg = "https://t.me/degradaationn";
 
 function Home() {
   const [info, set] = useState<Info>(),
@@ -141,16 +117,14 @@ function Home() {
   useEffect(() => {
     if (location.hash)
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
-    api("event")
+    api<Info>("event")
       .then(set)
       .catch(() => fail(true));
   }, []);
   return (
     <>
       <header className="raceHeader">
-        <b>
-          FIXIE<span>CRIT</span> 2027
-        </b>
+        <b className="wordmark">FIXIECRIT 2027</b>
         <nav>
           <a href="#rules">Регламент</a>
           <a href="#join">Участие</a>
@@ -161,11 +135,10 @@ function Home() {
       <section className="hero">
         <Wheel />
         <article>
-          <small>FIXED GEAR ONLY</small>
           <h1>
-            FIXIE<span>CRIT</span> 2027
+            Критериум <em>в Астане</em>
           </h1>
-          <h2>10 ЯНВАРЯ · 12:00 · АСТАНА</h2>
+          <h2>10 января 2027 года, 12:00</h2>
           <p>
             Крытый паркинг на территории
             <br />
@@ -175,7 +148,7 @@ function Home() {
           <Countdown />
           <div className="heroLinks">
             <a className="btn" href={info?.open ? "#join" : tg}>
-              {info?.open ? "Зарегистрироваться" : "Записаться в Telegram ↗"}
+              {info?.open ? "Зарегистрироваться" : "Записаться в Telegram"}
             </a>
             <a
               className="mapLink"
@@ -183,16 +156,17 @@ function Home() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Открыть в 2ГИС ↗
+              Открыть в 2ГИС
             </a>
           </div>
         </article>
       </section>
-      <aside>ПРИЗОВОЙ ФОНД　/　СВЫШЕ 500 000 ₸</aside>
+      <aside>
+        Призовой фонд <strong>свыше 500 000 ₸</strong>
+      </aside>
       <main className="event">
         <section id="rules">
-          <small>01 / ДОПУСК</small>
-          <h2>РЕГЛАМЕНТ</h2>
+          <h2>Регламент</h2>
           <ol className="rulesList">
             {raceRules.map((rule) => (
               <li key={rule}>{rule}</li>
@@ -200,11 +174,10 @@ function Home() {
           </ol>
         </section>
         <section id="join">
-          <small>02 / УЧАСТИЕ</small>
-          <h2>ДИСЦИПЛИНЫ</h2>
+          <h2>Участие</h2>
           <div className="fees">
             <div>
-              <h3>Критериум · М / Ж</h3>
+              <h3>Критериум М / Ж</h3>
               <strong>4 000 ₸</strong>
               <p>FGFS и трек-стенд входят в стоимость.</p>
             </div>
@@ -231,14 +204,14 @@ function Home() {
               <p>
                 Напиши организатору, в каких дисциплинах хочешь участвовать.
               </p>
-              <a className="btn" href={tg}>
-                Написать @degradaationn ↗
+              <a className="contact" href={tg}>
+                Написать @degradaationn
               </a>
             </div>
           ) : (
             <>
               <p>Отметь, где будешь участвовать.</p>
-              <form onSubmit={submit}>
+              <EntryForm>
                 {races.map((r, i) => (
                   <label className="line" key={r}>
                     <input
@@ -307,7 +280,7 @@ function Home() {
                     <button>Создать заявку</button>
                   </>
                 )}
-              </form>
+              </EntryForm>
             </>
           )}
         </section>
@@ -315,83 +288,136 @@ function Home() {
         <Sponsors />
       </main>
       <footer className="raceFooter">
-        <b>FIXIECRIT · АСТАНА · 10.01.27</b>
+        <b>FIXIECRIT 2027</b>
         <a href={raceMap} target="_blank" rel="noopener noreferrer">
-          Локация в 2ГИС ↗
+          Локация в 2ГИС
         </a>
-        <a href={tg}>@degradaationn ↗</a>
+        <a href={tg}>@degradaationn</a>
       </footer>
     </>
   );
 }
+
+function Copy({ text, label }: { text: string; label: string }) {
+  const [feedback, tell] = useState("");
+  return (
+    <button
+      type="button"
+      className="copy"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          tell("Скопировано");
+        } catch {
+          prompt("Скопируй текст", text);
+        }
+      }}
+      aria-live="polite"
+    >
+      {feedback || label}
+    </button>
+  );
+}
 function Status() {
-  const [row, set] = useState<Entry>(),
-    [error, fail] = useState("");
+  const [row, set] = useState<ApplicationStatus>();
+  const [error, fail] = useState("");
+  const token = location.hash.slice(1);
   useEffect(() => {
-    api("status")
+    if (!token) return;
+    api<ApplicationStatus>("status")
       .then(set)
       .catch((e) => fail(e.message));
-  }, []);
+  }, [token]);
   return (
-    <section>
-      <a href="/">FIXIECRIT 2027</a>
-      {row ? (
+    <main className="statusPage">
+      <header>
+        <a href="/" className="wordmark">
+          FIXIECRIT 2027
+        </a>
+        <a href={tg}>Организатор</a>
+      </header>
+      {!token || error ? (
+        <section>
+          <h1>Заявка недоступна</h1>
+          <p>
+            {error ||
+              "Открой личную ссылку, которую ты получил после регистрации."}
+          </p>
+          <p>
+            Если потерял ссылку, <a href={tg}>напиши организатору</a>.
+          </p>
+        </section>
+      ) : !row ? (
+        <p>Загрузка…</p>
+      ) : (
         <>
-          <h2>
-            №{row.id} / {labels[row.status]}
-          </h2>
-          <p>
-            {row.races} · {money(row.amount)}
-          </p>
-          <p>
-            Сохраните личную ссылку для проверки статуса. Не передавайте её
-            другим.
-          </p>
-          <button
-            onClick={() =>
-              navigator.clipboard
-                .writeText(location.href)
-                .then(() => alert("Скопировано"))
-            }
-          >
-            Скопировать ссылку
-          </button>{" "}
-          <button onClick={() => location.reload()}>Обновить</button>
-          {row.status === "pay" && (
-            <div className="payment">
-              {row.phone ? (
-                <>
-                  <small>ПЕРЕВОД KASPI</small>
-                  <h2>{money(row.amount)}</h2>
+          <section>
+            <div className="summaryRow">
+              <span>Заявка №{row.id}</span>
+              <button className="link" onClick={() => location.reload()}>
+                Обновить
+              </button>
+            </div>
+            <h1>{labels[row.status]}</h1>
+            <p>
+              {row.races} · {money(row.amount)}
+            </p>
+            {row.status === "waiting" && (
+              <p>
+                Чек отправлен. Организатор проверит оплату, и статус обновится
+                здесь.
+              </p>
+            )}
+            {row.status === "ok" && (
+              <p>
+                Твой стартовый номер — {row.id}. Ждём тебя 10 января в 12:00 в
+                Астане.{" "}
+                <a href={raceMap} target="_blank" rel="noopener noreferrer">
+                  Открыть в 2ГИС
+                </a>
+              </p>
+            )}
+            {row.status === "pay" &&
+              (row.phone ? (
+                <div className="payment">
+                  <h3>Перевод Kaspi</h3>
                   <p>Получатель · {row.receiver}</p>
-                  <strong>{row.phone}</strong>{" "}
-                  <button
-                    onClick={() =>
-                      navigator.clipboard
-                        .writeText(row.phone)
-                        .then(() => alert("Скопировано"))
-                    }
-                  >
-                    Копировать
-                  </button>
-                  <p>Проверь сумму и получателя, затем прикрепи чек.</p>
-                </>
+                  <div className="summaryRow">
+                    <strong>{row.phone}</strong>
+                    <Copy text={row.phone} label="Скопировать номер" />
+                  </div>
+                  <p>Проверь сумму и получателя перед переводом.</p>
+                </div>
               ) : (
                 <p>Реквизиты недоступны. Свяжись с организатором.</p>
-              )}
-            </div>
-          )}
-          {(row.status === "retry" || row.status === "pay") && (
-            <form onSubmit={submit}>
-              <p>{row.reason}</p>
-              <Upload token={location.hash.slice(1)} />
-            </form>
-          )}
+              ))}
+            {row.status === "retry" && <p role="alert">{row.reason}</p>}
+            {(row.status === "retry" || row.status === "pay") && (
+              <EntryForm receipt>
+                <input type="hidden" name="token" value={token} />
+                <label>
+                  Чек · PDF, JPG или PNG до 5 МБ
+                  <input
+                    name="receipt"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    required
+                  />
+                </label>
+                <button>Отправить чек</button>
+              </EntryForm>
+            )}
+          </section>
+          <section>
+            <h3>Личная ссылка</h3>
+            <p>
+              Сохрани её, чтобы вернуться к заявке. Не передавай ссылку другим.
+            </p>
+            <Copy text={location.href} label="Скопировать ссылку" />
+          </section>
         </>
-      ) : (
-        error || "Загрузка…"
       )}
-    </section>
+    </main>
   );
 }
 createRoot(document.getElementById("root")!).render(
