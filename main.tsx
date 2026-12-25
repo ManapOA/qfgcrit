@@ -20,7 +20,7 @@ import { useState, useEffect, type FormEvent } from "react";
 import "./style.css";
 import { races, fee, total } from "./races";
 
-import { FixedGear } from "./FixedGear";
+import { Chainring } from "./Chainring";
 function Countdown() {
   const [now, setNow] = useState(Date.now);
   const interval = now < raceStart ? 1000 : now < dayEnd ? 60000 : 0;
@@ -159,7 +159,7 @@ function Home() {
             </a>
           </div>
         </article>
-        <FixedGear />
+        <Chainring />
       </section>
       <aside>
         Призовой фонд <strong>свыше 500 000 ₸</strong>

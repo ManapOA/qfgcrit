@@ -45,57 +45,34 @@ aside {
   isolation: isolate;
   padding-block: clamp(42px, 6vw, 80px);
 }
-.fixedGear {
+.chainring {
   position: absolute;
-  width: 46%;
-  right: 0;
-  bottom: 10%;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  color: var(--quiet);
+  width: 58%;
+  right: -8%;
+  top: 50%;
+  translate: 0 -50%;
+  rotate: -18deg;
+  color: var(--accent);
+  opacity: 0.115;
+  z-index: -1;
+  pointer-events: none;
 }
-.fixedGear svg {
-  display: block;
-  width: 100%;
-}
-@keyframes ride {
-  to {
-    transform: rotate(var(--turn));
+@media (max-width: 760px) {
+  .chainring {
+    width: 94%;
+    right: -39%;
+    top: 38%;
+    opacity: 0.075;
   }
 }
-@keyframes drive {
-  to {
-    stroke-dashoffset: -270;
+@media (prefers-reduced-motion: no-preference) {
+  .chainring {
+    animation: engage 4.8s cubic-bezier(0.18, 0.65, 0.25, 1);
   }
-}
-/* Two pedal revolutions drive five wheel revolutions (45 / 18). */
-.trackWheel {
-  --turn: 5turn;
-}
-.bikeCrank {
-  --turn: 2turn;
-}
-.bikePedal {
-  --turn: -2turn;
-}
-.fixedGear :is(.trackWheel, .bikeCrank, .bikePedal, .bikeChain) {
-  animation: ride 4.8s cubic-bezier(0.32, 0, 0.48, 1) both;
-}
-.fixedGear .bikeChain {
-  animation-name: drive;
-}
-@media (prefers-reduced-motion: reduce) {
-  .fixedGear:not(.replay) svg * {
-    animation: none;
-  }
-}
-@media (max-width: 960px) {
-  .fixedGear {
-    position: static;
-    display: block;
-    width: min(80%, 340px);
-    margin: 32px auto 0;
+  @keyframes engage {
+    from {
+      rotate: -128deg;
+    }
   }
 }
 .hero h1 {
