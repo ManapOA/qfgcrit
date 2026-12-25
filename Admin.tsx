@@ -7,7 +7,7 @@ import { races } from "./races";
 import "./admin.css";
 function csv(rows: Entry[]) {
   const lines = [
-    ["№", "Имя", "Телефон", "Город", "Заезды", "Сумма", "Статус", "Явка"],
+    ["№", "Имя", "Телефон", "Город", "Заезды", "Сумма", "Статус"],
     ...rows.map((r) => [
       r.id,
       r.name,
@@ -16,7 +16,6 @@ function csv(rows: Entry[]) {
       r.races,
       r.amount,
       labels[r.status],
-      r.present,
     ]),
   ];
   const a = document.createElement("a");
@@ -49,12 +48,12 @@ function csv(rows: Entry[]) {
 
 const pages = {
   entries: ["Заявки", "M4 4h16v16H4z M8 9h8M8 14h5"],
-  attendance: ["Явка", "M4 12l5 5L20 6"],
+  roster: ["Участники", "M3 5h2M9 5h12M3 12h2M9 12h12M3 19h2M9 19h12"],
   draw: [
     "Розыгрыш",
     "M12 2a10 10 0 1 0 .01 0M12 2v20M2 12h20M5 5l14 14M19 5L5 19",
   ],
-  roster: ["Стартовый список", "M3 5h2M9 5h12M3 12h2M9 12h12M3 19h2M9 19h12"],
+
   settings: ["Настройки", "M3 7h5m4 0h9M3 17h9m4 0h5M8 4h4v6H8zM12 14h4v6h-4z"],
   users: [
     "Администраторы",
@@ -76,6 +75,7 @@ const audit: Record<string, string> = {
 };
 function currentPage(): Page {
   const hash = location.hash.slice(1);
+  if (hash === "attendance") return "roster";
   return Object.hasOwn(pages, hash) && hash !== "draw"
     ? (hash as Page)
     : "entries";
@@ -141,7 +141,7 @@ function EntryDialog({
             ) : (
               <label>
                 {mode === "undo"
-                  ? "Причина отмены. Явка будет снята."
+                  ? "Причина отмены подтверждения"
                   : "Почему нужен новый чек? Участник увидит причину."}
                 <textarea
                   autoFocus
@@ -284,12 +284,7 @@ export function Admin() {
       else if (action === "logout") {
         location.replace("/admin");
         return true;
-      } else
-        tell(
-          action === "present"
-            ? "Явка обновлена"
-            : audit[action] || "Сохранено",
-        );
+      } else tell(audit[action] || "Сохранено");
       await load();
       return true;
     } catch (e) {
@@ -318,36 +313,26 @@ export function Admin() {
       </div>
     );
   const active = page === "users" && !data.users ? "entries" : page;
-  const attendance = active === "attendance";
+
   const paid = data.rows.filter((r) => r.status === "ok");
-  const here = paid.filter((r) => r.present).length;
+
   const queue = data.rows.filter((r) => r.status === "waiting").length;
   const opened = data.ready && !!data.settings.opened;
   const entry = data.rows.find((r) => r.id === selected);
-  const matches = (r: Entry) =>
-    attendance
-      ? !status || (status === "here" ? r.present : !r.present)
-      : !status || r.status === status;
-  const rows = (attendance ? paid : data.rows).filter(
+  const rows = data.rows.filter(
     (r) =>
-      matches(r) &&
+      (!status || r.status === status) &&
       (!filter || r.races.includes(filter)) &&
       [r.name, r.phone, r.id, r.city, labels[r.status]]
         .join(" ")
         .toLowerCase()
         .includes(q.trim().toLowerCase().replace(/^№/, "").replace(/^\+/, "")),
   );
-  const metrics: [string, string, number][] = attendance
-    ? [
-        ["", "Допущены", paid.length],
-        ["here", "Пришли", here],
-        ["away", "Ожидаем", paid.length - here],
-      ]
-    : [
-        ["", "Все заявки", data.rows.length],
-        ["waiting", "На проверке", queue],
-        ["ok", "Подтверждено", paid.length],
-      ];
+  const metrics: [string, string, number][] = [
+    ["", "Все заявки", data.rows.length],
+    ["waiting", "На проверке", queue],
+    ["ok", "Подтверждено", paid.length],
+  ];
   const reset = () => {
     search("");
     setStatus("");
@@ -374,6 +359,7 @@ export function Admin() {
                   <path d={pages[p][1]} />
                 </svg>
                 {pages[p][0]}
+                {p === "roster" && <b>{data.roster.length}</b>}
                 {p === "entries" && queue > 0 && <b>{queue}</b>}
                 {p === "draw" && " ↗"}
               </a>
@@ -482,7 +468,7 @@ export function Admin() {
           </div>
         )}
 
-        {(active === "entries" || attendance) && (
+        {active === "entries" && (
           <>
             <div className="metrics">
               {metrics.map(([key, name, n]) => (
@@ -498,12 +484,11 @@ export function Admin() {
                   <b>{n}</b>
                 </button>
               ))}
-              {!attendance && (
-                <div>
-                  Сумма оплат
-                  <b>{money(paid.reduce((n, r) => n + r.amount, 0))}</b>
-                </div>
-              )}
+
+              <div>
+                Сумма оплат
+                <b>{money(paid.reduce((n, r) => n + r.amount, 0))}</b>
+              </div>
             </div>
             <div className="panel roster">
               <div className={"tools" + (tools ? " expanded" : "")}>
@@ -546,18 +531,11 @@ export function Admin() {
                   }}
                 >
                   <option value="">Все статусы</option>
-                  {attendance ? (
-                    <>
-                      <option value="here">Пришли</option>
-                      <option value="away">Ещё не пришли</option>
-                    </>
-                  ) : (
-                    Object.entries(labels).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v}
-                      </option>
-                    ))
-                  )}
+                  {Object.entries(labels).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
                 </select>
                 <button
                   disabled={!rows.length}
@@ -580,20 +558,16 @@ export function Admin() {
                   <h3>
                     {q || filter || status
                       ? "Совпадений нет"
-                      : attendance
-                        ? "Пока нет подтверждённых участников"
-                        : "Заявок пока нет"}
+                      : "Заявок пока нет"}
                   </h3>
                   <p>
                     {q || filter || status
                       ? "Измените запрос или сбросьте фильтры."
-                      : attendance
-                        ? "Здесь появятся участники после проверки оплаты."
-                        : opened
-                          ? "Новые заявки появятся здесь автоматически."
-                          : "Приём заявок закрыт."}
+                      : opened
+                        ? "Новые заявки появятся здесь автоматически."
+                        : "Приём заявок закрыт."}
                   </p>
-                  {!attendance && !opened && !q && !filter && !status && (
+                  {!opened && !q && !filter && !status && (
                     <a href="#settings">Перейти к настройкам →</a>
                   )}
                 </div>
@@ -604,8 +578,8 @@ export function Admin() {
                       <th>№</th>
                       <th>Участник</th>
                       <th>Дисциплины</th>
-                      {!attendance && <th>Сумма</th>}
-                      <th>{attendance ? "Явка" : "Оплата"}</th>
+                      <th>Сумма</th>
+                      <th>Оплата</th>
                       <th aria-label="Действия" />
                     </tr>
                   </thead>
@@ -623,47 +597,19 @@ export function Admin() {
                           </div>
                         </td>
                         <td>{r.races}</td>
-                        {!attendance && <td>{money(r.amount)}</td>}
+                        <td>{money(r.amount)}</td>
                         <td>
-                          <span
-                            className={
-                              "tag " +
-                              (attendance
-                                ? r.present
-                                  ? "ok"
-                                  : "pay"
-                                : r.status)
-                            }
-                          >
-                            {attendance
-                              ? r.present
-                                ? "Пришёл"
-                                : "Ожидается"
-                              : labels[r.status]}
+                          <span className={"tag " + r.status}>
+                            {labels[r.status]}
                           </span>
                         </td>
                         <td>
-                          {attendance ? (
-                            <button
-                              className={r.present ? "soft" : ""}
-                              disabled={busy}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void act("present", r.id, {
-                                  present: r.present ? 0 : 1,
-                                });
-                              }}
-                            >
-                              {r.present ? "Снять явку" : "Отметить"}
-                            </button>
-                          ) : (
-                            <button
-                              className={r.status === "waiting" ? "" : "soft"}
-                              onClick={() => open(r.id)}
-                            >
-                              {r.status === "waiting" ? "Проверить" : "Открыть"}
-                            </button>
-                          )}
+                          <button
+                            className={r.status === "waiting" ? "" : "soft"}
+                            onClick={() => open(r.id)}
+                          >
+                            {r.status === "waiting" ? "Проверить" : "Открыть"}
+                          </button>
                         </td>
                       </tr>
                     ))}

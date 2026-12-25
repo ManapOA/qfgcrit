@@ -393,7 +393,7 @@ app.get("/admin/list", async (c) => {
   await ensureRoster(c.env.DB);
   const [data, settings, log, roster] = await c.env.DB.batch(
     [
-      "SELECT id,name,phone,city,races,amount,status,reason,present FROM entries ORDER BY id DESC",
+      "SELECT id,name,phone,city,races,amount,status,reason FROM entries ORDER BY id DESC",
       "SELECT * FROM settings",
       "SELECT * FROM audit ORDER BY rowid DESC LIMIT 30",
       "SELECT id,bib,nickname,races FROM start_list ORDER BY bib",
@@ -430,13 +430,12 @@ app.get("/admin/file/:id", async (c) => {
   });
 });
 app.post("/admin/action", async (c) => {
-  const { id, action, reason, venue, opened, present } = await c.req.json<{
+  const { id, action, reason, venue, opened } = await c.req.json<{
     id: number;
     action: string;
     reason: string;
     venue: string;
     opened: boolean;
-    present: number;
   }>();
   const db = c.env.DB;
   if (action === "logout") {
@@ -461,16 +460,10 @@ app.post("/admin/action", async (c) => {
     stmt = db
       .prepare("UPDATE settings SET opened=?,venue=?")
       .bind(+!!opened, String(venue).slice(0, 180));
-  } else if (action === "present" && (present === 0 || present === 1))
+  } else if (action === "undo" && reason?.trim()) {
     stmt = db
       .prepare(
-        "UPDATE entries SET present=? WHERE id=? AND status='ok' AND present!=?",
-      )
-      .bind(present, id, present);
-  else if (action === "undo" && reason?.trim()) {
-    stmt = db
-      .prepare(
-        "UPDATE entries SET status='waiting',reason='',present=0 WHERE id=? AND status='ok'",
+        "UPDATE entries SET status='waiting',reason='' WHERE id=? AND status='ok'",
       )
       .bind(id);
   } else if (action === "ok" || action === "retry") {

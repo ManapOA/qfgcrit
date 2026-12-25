@@ -627,14 +627,7 @@ body:has(.desk dialog[open]) {
     padding: 4px;
     min-height: 36px;
   }
-  .desk .metrics:has(> :last-child:nth-child(3)) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .desk .metrics:has(> :last-child:nth-child(3)) > button {
-    display: grid;
-    gap: 6px;
-    align-content: space-between;
-  }
+
   .desk .metrics > * {
     font-size: 12px;
     display: flex;
@@ -669,4 +662,10 @@ body:has(.desk dialog[open]) {
     padding: 8px;
     font-size: 16px;
   }
+}
+
+.desk .rosterTools {
+  display: grid;
+  gap: 8px;
+  margin-block: 16px;
 }

@@ -9,7 +9,6 @@ export type Entry = {
   amount: number;
   status: string;
   reason: string;
-  present: number;
 };
 export type ApplicationStatus = Pick<
   Entry,
