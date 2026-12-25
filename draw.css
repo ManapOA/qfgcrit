@@ -296,7 +296,7 @@ body {
 .rules p {
   margin-top: 8px;
 }
-.rules a,
+.raceJump,
 .stream {
   display: inline-block;
   color: var(--lime);
@@ -375,5 +375,50 @@ body {
   to {
     opacity: 1;
     translate: 0 0;
+  }
+}
+.raceInfo {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 6%;
+  align-items: start;
+  padding-top: 30px;
+  border-top: 1px solid #393b36;
+  scroll-margin-top: 16px;
+}
+.raceInfo h2 {
+  margin: 12px 0;
+}
+.raceInfo details {
+  margin: 0;
+  background: #191b18;
+  border: 1px solid #393b36;
+  border-radius: 14px;
+  padding: 0 20px;
+}
+.raceInfo summary {
+  padding: 18px 0;
+  color: var(--lime);
+}
+.raceInfo ol {
+  padding-left: 24px;
+  margin: 0 0 12px;
+}
+.raceInfo li {
+  font-size: 14px;
+  padding: 10px 0 10px 4px;
+  border-top: 1px solid #393b36;
+}
+.raceInfo li::marker {
+  color: var(--lime);
+}
+@media (max-width: 800px) {
+  .raceInfo {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .rules {
+    padding-bottom: 0;
   }
 }

@@ -1,3 +1,4 @@
+import { raceRules, raceMap } from "./raceInfo";
 import { Sponsors } from "./Sponsors";
 import { Participants } from "./Roster";
 import { Admin } from "./Admin";
@@ -131,7 +132,7 @@ function savedToken() {
   }
 }
 const tg = "https://t.me/degradaationn";
-const map = "https://go.2gis.com/Vt7UH";
+
 function Home() {
   const [info, set] = useState<Info>(),
     [ids, choose] = useState<number[]>([]),
@@ -178,7 +179,7 @@ function Home() {
             </a>
             <a
               className="mapLink"
-              href={map}
+              href={raceMap}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -193,16 +194,7 @@ function Home() {
           <small>01 / ДОПУСК</small>
           <h2>РЕГЛАМЕНТ</h2>
           <ol className="rulesList">
-            {[
-              "Шлем обязателен на протяжении всей гонки.",
-              "Руль — только «баран».",
-              "Перед стартом проверь исправность велосипеда, натяжение цепи, высоту седла, крепления и затяжку болтов.",
-              "Только фиксированная передача. Передаточное число — меньше 2,8.",
-              "Лежаки, крылья и другие аксессуары, которые увеличивают габариты велосипеда или дают преимущество, запрещены. Камеры разрешены.",
-              "На старт выходи с чистым велосипедом.",
-              "Не толкай соперников, не врезайся в них намеренно и не создавай опасных ситуаций.",
-              "Если почувствуешь себя плохо, обязательно обратись к медику.",
-            ].map((rule) => (
+            {raceRules.map((rule) => (
               <li key={rule}>{rule}</li>
             ))}
           </ol>
@@ -324,7 +316,7 @@ function Home() {
       </main>
       <footer className="raceFooter">
         <b>FIXIECRIT · АСТАНА · 10.01.27</b>
-        <a href={map} target="_blank" rel="noopener noreferrer">
+        <a href={raceMap} target="_blank" rel="noopener noreferrer">
           Локация в 2ГИС ↗
         </a>
         <a href={tg}>@degradaationn ↗</a>

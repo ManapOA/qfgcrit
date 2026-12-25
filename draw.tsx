@@ -6,6 +6,7 @@ import "@fontsource/oswald/cyrillic-700.css";
 import "@fontsource/manrope/latin-600.css";
 import "@fontsource/manrope/cyrillic-600.css";
 import "./draw.css";
+import { raceMap, raceRules } from "./raceInfo";
 
 type Row = { username: string; place: number | null };
 const phases = {
@@ -92,6 +93,7 @@ function Wheel() {
 }
 
 function Join() {
+  const regulations = useRef<HTMLDetailsElement>(null);
   const [stats, setStats] = useState<Stats>();
   const [joined, setJoined] = useState(() => {
     try {
@@ -138,7 +140,7 @@ function Join() {
     }
   }
   return (
-    <main className="hero">
+    <main className="hero" id="giveaway">
       <div className="poster">
         <Wheel />
         <small>FIXIECRIT / 2027</small>
@@ -150,6 +152,15 @@ function Join() {
 
         <p>5 бесплатных стартов на критериуме</p>
         <p className="raceDate">10 января 2027 · 12:00 · Астана</p>
+        <a
+          className="raceJump"
+          href="#race"
+          onClick={() => {
+            if (regulations.current) regulations.current.open = true;
+          }}
+        >
+          О гонке и регламент ↓
+        </a>
       </div>
       <section className="card">
         <small className="live">
@@ -261,7 +272,44 @@ function Join() {
             Если выиграешь, организатор свяжется с тобой в Telegram по
             указанному логину.
           </p>
-          <a href="/#rules">Требования к участникам гонки →</a>
+        </div>
+      </section>
+      <section className="raceInfo" id="race" aria-labelledby="raceName">
+        <div>
+          <small>О ГОНКЕ</small>
+          <h2 id="raceName">
+            FIXIE<span>CRIT</span> 2027
+          </h2>
+          <p>
+            Кольцевая гонка на велосипедах с фиксированной передачей. Мужской и
+            женский зачёты.
+          </p>
+          <p>
+            <strong>10 января · 12:00 по Астане</strong>
+            <br />
+            Крытый паркинг на территории Назарбаев Университета
+          </p>
+          <a
+            className="raceJump"
+            href={raceMap}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Открыть в 2ГИС ↗
+          </a>
+        </div>
+        <div>
+          <details ref={regulations}>
+            <summary>Регламент гонки</summary>
+            <ol>
+              {raceRules.map((rule) => (
+                <li key={rule}>{rule}</li>
+              ))}
+            </ol>
+          </details>
+          <a className="raceJump" href="#giveaway">
+            К розыгрышу ↑
+          </a>
         </div>
       </section>
     </main>
@@ -607,7 +655,7 @@ document.title = "FIXIECRIT 2027 — Розыгрыш 5 слотов на кри
 createRoot(document.getElementById("root")!).render(
   <>
     <header>
-      <a href="/">
+      <a href="/draw">
         FIXIE<span>CRIT</span>
       </a>
       <small>
