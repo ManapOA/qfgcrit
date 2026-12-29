@@ -90,10 +90,13 @@ const openNow = now;
 now = start - 1000;
 await tick(live);
 await tick(live);
-assert.deepEqual(
-  sent.map((m) => m.chat_id),
-  [55],
-);
+assert.equal(sent.length, 0);
+assert.equal((await list()).starts, undefined);
+assert.equal((await report(DB, await round(DB, "main"), true)).starts, start);
+const notice = await send(55, "Мой статус");
+assert.match(notice.text, /сюрприз/);
+assert.doesNotMatch(notice.text, /30 декабря/);
+assert.match(notice.text, /Участвовать/);
 const women = "Участвовать · Женская категория";
 assert.equal(start, Date.parse("2026-12-30T00:00:00+05:00"));
 assert.equal(
@@ -107,23 +110,18 @@ await send(21, women);
 now = start;
 await tick(live);
 await tick(live);
-assert.equal(sent.length, 2);
-assert.match(sent[1].text, /Приём открыт/);
-for (const message of sent) {
-  assert.match(
-    message.text,
-    /Первые 3 участницы получают бесплатный лот, следующие 3 — лот со скидкой 50%/,
-  );
-  assert.match(message.text, /Участвовать/);
-  assert.match(message.text, /Заявка принята/);
-}
+assert.equal(sent.length, 1);
+assert.equal(sent[0].chat_id, 55);
+assert.match(sent[0].text, /Розыгрыш начался!$/);
+assert.doesNotMatch(sent[0].text, /Уведомления|лот|Подписка/);
+assert.equal((await list()).starts, start);
 assert.match((await send(97, women, now, "STAFF_A")).text, /организаторов/);
 assert.match((await send(97, women, now, "renamed")).text, /организаторов/);
 assert.match((await send(98, women, now, "Staff_B")).text, /организаторов/);
 assert.match((await send(98, women, now, "")).text, /организаторов/);
 now = openNow;
 await send(21, women, start - 1000);
-assert.equal(sent[1].reply_markup.keyboard[0][0], women);
+assert.equal(sent[0].reply_markup.keyboard[0][0], women);
 for (const cmd of [
   "Участвую",
   "Участвовать",

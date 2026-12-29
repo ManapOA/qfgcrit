@@ -64,7 +64,8 @@ export async function report(db: D1Database, r: Round, admin = false) {
   const status = phase(r);
   const info = {
     phase: status,
-    starts: r.starts,
+    starts:
+      admin || status === "open" || status === "closed" ? r.starts : undefined,
     ends: r.ends,
     stream: admin || r.published ? r.stream : "",
     test: !!r.expires,
@@ -297,11 +298,7 @@ const scheduleText = (r: Round) => {
       hourCycle: "h23",
     });
   return (
-    "Начало — " +
-    date(r.starts) +
-    "\nЗакрытие — " +
-    date(r.ends) +
-    "\nВремя Астаны"
+    "Точное время старта — сюрприз.\nИтоги — " + date(r.ends) + " по Астане."
   );
 };
 const alertKeyboard = (enabled: boolean) => ({
@@ -334,32 +331,20 @@ export async function broadcast(env: Env) {
   const state = phase(r),
     now = Date.now();
   if (now >= raceStart) return;
-  const event = state === "scheduled" ? r.starts + "-" + r.ends : state;
+  if (state !== "open" && state !== "closed") return;
+  const event = state;
   const closing = state === "closed";
   const payload = {
     ...format,
     text:
       headingText +
       "\n\n" +
-      prizeSummary +
-      "\n\n" +
       (closing
         ? "Розыгрыш завершён! Результаты уже на сайте. Спасибо за интерес к гонке!"
-        : state === "open"
-          ? "🏁 Приём открыт!\n\n" +
-            joinHelp(true) +
-            "\n\n" +
-            scheduleText(r) +
-            "\n\nОтключить уведомления — /stop"
-          : "📣 Объявлены даты розыгрыша!\n\n" +
-            scheduleText(r) +
-            "\n\nПодписка не даёт места в очереди.\n" +
-            joinHelp(false)),
+        : "🏁 Розыгрыш начался!"),
     reply_markup: closing
       ? resultsButton(site + "/results")
-      : state === "open"
-        ? keyboard(false, false, true)
-        : alertKeyboard(true),
+      : keyboard(false, false, true),
   };
   // Claim recipients before delivery so publication and cron cannot send the same alert concurrently.
   const { results } = await db
@@ -638,10 +623,8 @@ export async function telegram(
   if (status === "draft" || status === "scheduled") {
     if (/^\/start(?: |$)/.test(cmd) || cmd === alertOn) {
       await db
-        .prepare(
-          "INSERT OR IGNORE INTO draw_alerts(uid,last_event) VALUES(?,?)",
-        )
-        .bind(uid, status === "scheduled" ? r.starts + "-" + r.ends : "")
+        .prepare("INSERT OR IGNORE INTO draw_alerts(uid) VALUES(?)")
+        .bind(uid)
         .run();
     }
     const enabled = !!(await db

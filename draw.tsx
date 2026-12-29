@@ -26,7 +26,7 @@ const answers = {
 };
 type Info = {
   phase: keyof typeof status;
-  starts: number;
+  starts?: number;
   ends: number;
   revision: number;
   stream: string;
@@ -124,7 +124,9 @@ function Settings({ info, reload }: { info: Info; reload: () => void }) {
     if (
       published &&
       info.phase === "draft" &&
-      !confirm("Опубликовать даты и сразу начать рассылку подписчикам бота?")
+      !confirm(
+        "Опубликовать розыгрыш? Бот сообщит о старте при открытии приёма.",
+      )
     )
       return;
     try {
@@ -153,7 +155,7 @@ function Settings({ info, reload }: { info: Info; reload: () => void }) {
               type="datetime-local"
               required
               readOnly={locked}
-              defaultValue={local(info.starts)}
+              defaultValue={local(info.starts!)}
             />
           </label>
           <label>
@@ -318,7 +320,11 @@ function Page() {
               <p>
                 {info.phase === "draft"
                   ? "Даты приёма объявим здесь."
-                  : date(info.starts) + " — " + date(info.ends) + " · Астана"}
+                  : !info.starts
+                    ? "Время старта — сюрприз. Итоги — " +
+                      date(info.ends) +
+                      " по Астане."
+                    : date(info.starts) + " — " + date(info.ends) + " · Астана"}
               </p>
             </div>
             {!admin &&
