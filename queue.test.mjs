@@ -13,7 +13,7 @@ registerHooks({
 const { report, round, refresh, telegram, tick } =
   await import("./giveaway.ts");
 const db = new DatabaseSync(":memory:");
-for (const file of ["0007_draw_settings", "0009_queue"])
+for (const file of ["0007_draw_settings", "0009_queue", "0010_draw_alerts"])
   db.exec(readFileSync("migrations/" + file + ".sql", "utf8"));
 const DB = {
   prepare(sql) {
@@ -39,7 +39,7 @@ const DB = {
     items.forEach((i) => i.run());
   },
 };
-let now = Date.parse("2027-01-06T12:00:00+05:00");
+let now = Date.parse("2027-01-01T12:00:00+05:00");
 Date.now = () => now;
 const env = { DB, TELEGRAM_WEBHOOK_SECRET: "local" };
 const send = async (id, text, timestamp = now) =>
@@ -63,26 +63,49 @@ const send = async (id, text, timestamp = now) =>
 const list = async () => report(DB, await round(DB, "main"));
 await send(1, "/join");
 assert.equal(db.prepare("select count(*) n from tickets").get().n, 0);
-db.exec("update giveaways set published=1");
-const start = (await round(DB, "main")).starts;
-const openNow = now;
-now = start - 1000;
-await send(21, "Участвовать");
-now = openNow;
-await send(21, "Участвовать", start - 1000);
-await send(21, "/start join");
-assert.equal(db.prepare("select count(*) n from tickets").get().n, 0);
-for (let i = 1; i <= 13; i++) await send(i, "/join");
-await send(3, "/join");
-assert.equal((await list()).rows, undefined);
-now = Date.parse("2027-01-10T00:00:01+05:00");
+const live = { ...env, TELEGRAM_BOT_TOKEN: "mock" };
 const sent = [];
 global.fetch = async (_, opts) => {
   sent.push(JSON.parse(opts.body));
   return { ok: true };
 };
-await tick({ ...env, TELEGRAM_BOT_TOKEN: "mock" });
-assert.equal(sent.length, 10);
+assert.match((await send(55, "/start")).text, /включены/);
+await send(55, "/start");
+await send(56, "/start notify");
+await send(56, "/stop");
+await tick(live);
+assert.equal(sent.length, 0);
+db.exec("update giveaways set published=1");
+const start = (await round(DB, "main")).starts;
+const openNow = now;
+now = start - 1000;
+await tick(live);
+await tick(live);
+assert.deepEqual(
+  sent.map((m) => m.chat_id),
+  [55],
+);
+await send(21, "Участвовать");
+now = start;
+await tick(live);
+await tick(live);
+assert.equal(sent.length, 2);
+assert.match(sent[1].text, /Приём открыт/);
+now = openNow;
+await send(21, "Участвовать", start - 1000);
+await send(21, "/start join");
+await send(1, "/start");
+assert.equal(db.prepare("select count(*) n from tickets").get().n, 0);
+for (let i = 1; i <= 13; i++) await send(i, "/join");
+await send(3, "/join");
+assert.equal((await list()).rows, undefined);
+now = Date.parse("2027-01-03T00:00:00+05:00");
+sent.length = 0;
+await tick(live);
+assert.equal(sent.length, 15);
+assert.equal(sent.filter((m) => m.text.includes("Резерв")).length, 3);
+await tick(live);
+assert.equal(sent.length, 15);
 let rows = (await list()).rows;
 assert.equal(rows.length, 13);
 assert.deepEqual(
@@ -127,4 +150,9 @@ assert.equal(
   0,
 );
 assert.equal((await list()).rows.length, 13);
+assert.equal(sent.filter((x) => x.chat_id === 1).length, 1);
+assert.ok(
+  sent.some((x) => x.chat_id === 55 && x.text.includes("Результаты уже")),
+);
+
 console.log("Queue OK");

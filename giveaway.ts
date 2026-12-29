@@ -195,34 +195,125 @@ export async function refresh(env: Env, code: string, notify = true) {
   if (!notify || !env.TELEGRAM_BOT_TOKEN || now >= cutoff) return;
   const { results } = await db
     .prepare(
-      "SELECT * FROM queue_order WHERE code=? AND state IN ('waiting','yes') AND deadline IS NOT NULL ORDER BY id LIMIT 10",
+      "SELECT * FROM queue_order WHERE code=? AND state IN ('waiting','yes') AND (deadline IS NOT NULL OR active>10) AND (notified IS NULL OR (active<=5 AND notified<>'Бесплатно') OR (active<=10 AND notified='Резерв')) ORDER BY id LIMIT 18",
     )
     .bind(code)
     .all<Ticket>();
-  for (const t of results) {
-    const label = prize(t);
-    if (t.notified === label) continue;
-    const body = result(t, !!r.expires);
-    const sent = await fetch(
-      "https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, chat_id: t.uid }),
-      },
-    ).catch(() => null);
-    if (sent?.ok || sent?.status === 403)
-      await db
-        .prepare("UPDATE tickets SET notified=? WHERE id=?")
-        .bind(label, t.id)
-        .run();
+  for (let i = 0; i < results.length; i += 5) {
+    const batch = results.slice(i, i + 5);
+    const sent = await Promise.all(
+      batch.map((t) => deliver(env, t.uid, result(t, !!r.expires))),
+    );
+    const changes = batch
+      .filter((_, j) => sent[j])
+      .map((t) =>
+        db
+          .prepare("UPDATE tickets SET notified=? WHERE id=?")
+          .bind(prize(t), t.id),
+      );
+    if (changes.length) await db.batch(changes);
   }
 }
+const alertOn = "Напомнить о старте";
+const alertOff = "Отключить уведомления";
+const scheduleText = (r: Round) => {
+  const date = (ms: number) =>
+    new Date(ms).toLocaleString("ru-RU", {
+      timeZone: "Asia/Almaty",
+      day: "numeric",
+      month: "long",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+  return (
+    "Начало — " +
+    date(r.starts) +
+    "\nЗакрытие — " +
+    date(r.ends) +
+    "\nВремя Астаны"
+  );
+};
+const alertKeyboard = (enabled: boolean) => ({
+  keyboard: [[enabled ? alertOff : alertOn], ["Мой статус"]],
+  resize_keyboard: true,
+});
+async function deliver(env: Env, uid: number, body: object) {
+  const response = await fetch(
+    "https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, chat_id: uid }),
+      signal: AbortSignal.timeout(6000),
+    },
+  ).catch(() => null);
+  await response?.body?.cancel();
+  return response?.ok || response?.status === 403;
+}
+export async function broadcast(env: Env) {
+  if (!env.TELEGRAM_BOT_TOKEN) return;
+  const db = env.DB,
+    r = await round(db, "main");
+  if (!r?.published) return;
+  const state = phase(r),
+    now = Date.now();
+  if (now >= raceStart) return;
+  const event = state === "scheduled" ? r.starts + "-" + r.ends : state;
+  const closing = state === "closed";
+  const payload = {
+    ...format,
+    text:
+      "<b>FIXIECRIT 2027</b>\n\n" +
+      (closing
+        ? "Приём завершён. Результаты уже на сайте."
+        : state === "open"
+          ? "🏁 Приём открыт! Нажми «Участвовать», чтобы подать заявку.\n\n" +
+            scheduleText(r) +
+            "\n\nОтключить уведомления — /stop"
+          : "📣 Объявлены даты розыгрыша!\n\n" +
+            scheduleText(r) +
+            "\n\nНапомним о старте. Подписка не даёт места в очереди."),
+    reply_markup: closing
+      ? resultsButton(site + "/results")
+      : state === "open"
+        ? keyboard(false, false, true)
+        : alertKeyboard(true),
+  };
+  // Claim recipients before delivery so publication and cron cannot send the same alert concurrently.
+  const { results } = await db
+    .prepare(
+      `UPDATE draw_alerts SET retry_at=? WHERE uid IN (
+ SELECT uid FROM draw_alerts WHERE last_event<>? AND retry_at<=?
+ AND NOT EXISTS(SELECT 1 FROM tickets WHERE code='main' AND tickets.uid=draw_alerts.uid)
+ ORDER BY retry_at,uid LIMIT ?) RETURNING uid`,
+    )
+    .bind(now + 90000, event, now, closing ? 12 : 35)
+    .all<{ uid: number }>();
+  const done: number[] = [];
+  for (let i = 0; i < results.length; i += 4) {
+    await Promise.all(
+      results.slice(i, i + 4).map(async ({ uid }) => {
+        if (await deliver(env, uid, payload)) done.push(uid);
+      }),
+    );
+  }
+  if (done.length)
+    await db
+      .prepare(
+        "UPDATE draw_alerts SET last_event=?,retry_at=0 WHERE uid IN (" +
+          done.map(() => "?").join(",") +
+          ")",
+      )
+      .bind(event, ...done)
+      .run();
+}
+
 export async function tick(env: Env) {
   await env.DB.prepare("DELETE FROM giveaways WHERE expires<=?")
     .bind(Date.now())
     .run();
-  await refresh(env, "main");
+  await Promise.all([refresh(env, "main"), broadcast(env)]);
 }
 type Update = {
   message?: {
@@ -298,12 +389,51 @@ export async function telegram(request: Request, env: Env) {
     r.ends = now;
   }
   const status = phase(r);
-  if (status === "draft" || status === "scheduled")
+  if (!test && (cmd === alertOff || cmd === "/stop")) {
+    await db.prepare("DELETE FROM draw_alerts WHERE uid=?").bind(uid).run();
     return reply(
-      '<b>FIXIECRIT 2027</b>\n\nПриём заявок ещё не открыт.\n\n<a href="' +
-        site +
-        '">Страница розыгрыша</a>',
+      "Уведомления отключены. Если ты подал заявку, бот всё равно сообщит твой результат.",
+      status === "open" ? keyboard(false, false, true) : alertKeyboard(false),
     );
+  }
+  if (status === "draft" || status === "scheduled") {
+    if (/^\/start(?: |$)/.test(cmd) || cmd === alertOn) {
+      await db
+        .prepare(
+          "INSERT OR IGNORE INTO draw_alerts(uid,last_event) VALUES(?,?)",
+        )
+        .bind(uid, status === "scheduled" ? r.starts + "-" + r.ends : "")
+        .run();
+    }
+    const enabled = !!(await db
+      .prepare("SELECT uid FROM draw_alerts WHERE uid=?")
+      .bind(uid)
+      .first());
+    return reply(
+      "<b>FIXIECRIT 2027</b>\n\n" +
+        (status === "scheduled"
+          ? scheduleText(r)
+          : "Даты приёма ещё не объявлены.") +
+        "\n\n" +
+        (enabled
+          ? "🔔 Уведомления включены. Напомним о старте и сообщим о завершении."
+          : "Нажми «Напомнить о старте», чтобы получать уведомления.") +
+        "\n\nДля заявки нажми «Участвовать» после открытия приёма.",
+      alertKeyboard(enabled),
+    );
+  }
+  if (
+    !test &&
+    status === "open" &&
+    (/^\/start(?: |$)/.test(cmd) || cmd === alertOn)
+  ) {
+    await db
+      .prepare(
+        "INSERT INTO draw_alerts(uid,last_event) VALUES(?,'open') ON CONFLICT(uid) DO UPDATE SET last_event='open'",
+      )
+      .bind(uid)
+      .run();
+  }
   const join = !!key || cmd === "Участвовать" || cmd === "/join";
   if (join && status === "open" && m.date * 1000 >= r.starts) {
     await db

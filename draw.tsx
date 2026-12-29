@@ -121,7 +121,7 @@ function Settings({ info, reload }: { info: Info; reload: () => void }) {
     if (
       published &&
       info.phase === "draft" &&
-      !confirm("Опубликовать период приёма для всех участников?")
+      !confirm("Опубликовать даты и сразу начать рассылку подписчикам бота?")
     )
       return;
     try {
@@ -304,7 +304,7 @@ function Page() {
               <b>06–10</b>Скидка 50%
             </div>
           </div>
-          <section className="action">
+          <section className="action" aria-live="polite">
             <div>
               <h2>{status[info.phase]}</h2>
               <p>
@@ -313,6 +313,14 @@ function Page() {
                   : date(info.starts) + " — " + date(info.ends) + " · Астана"}
               </p>
             </div>
+            {!admin &&
+              !test &&
+              !error &&
+              (info.phase === "draft" || info.phase === "scheduled") && (
+                <a className="btn" href="https://t.me/qfgcritbot?start=notify">
+                  Напомнить о старте
+                </a>
+              )}
             {!admin && !error && info.phase === "open" && (
               <a
                 className="btn"
@@ -338,6 +346,15 @@ function Page() {
               </a>
             )}
           </section>
+          {!admin && !test && (
+            <p className="drawNotice" role="status">
+              {closed
+                ? "Результаты опубликованы. Проверь сообщения бота. На подтверждение места даётся 15 минут."
+                : info.phase === "open"
+                  ? "Приём открыт! Нажми «Участвовать» в чате с ботом, чтобы получить место в очереди."
+                  : "Нажми «Запустить» в Telegram. Бот напомнит о старте и сообщит об итогах. Подписка не занимает место в очереди."}
+            </p>
+          )}
           {admin && <Settings info={info} reload={load} />}
           {(results || admin) && <Log info={info} />}
           {!admin && (

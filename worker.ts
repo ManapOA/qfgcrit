@@ -1,4 +1,4 @@
-import { telegram, report, round, save, tick } from "./giveaway";
+import { broadcast, telegram, report, round, save, tick } from "./giveaway";
 import {
   ensureOrganizers,
   passwordHash,
@@ -501,17 +501,21 @@ app.get("/draw", async (c) => {
 app.get("/admin/draw", async (c) =>
   c.json(await report(c.env.DB, (await round(c.env.DB, "main"))!, true)),
 );
-app.post("/admin/draw/settings", async (c) =>
-  (await save(
-    c.env.DB,
-    await c.req.json<Parameters<typeof save>[1]>().catch(() => null),
-  ))
-    ? c.json(true)
-    : c.text(
-        "Проверь даты, ссылку и обнови страницу. После старта сроки зафиксированы.",
-        409,
-      ),
-);
+app.post("/admin/draw/settings", async (c) => {
+  if (
+    await save(
+      c.env.DB,
+      await c.req.json<Parameters<typeof save>[1]>().catch(() => null),
+    )
+  ) {
+    c.executionCtx.waitUntil(broadcast(c.env));
+    return c.json(true);
+  }
+  return c.text(
+    "Проверь даты, ссылку и обнови страницу. После старта сроки зафиксированы.",
+    409,
+  );
+});
 app.post("/admin/draw/test", async (c) => {
   const code = crypto.randomUUID().replaceAll("-", ""),
     now = Date.now();

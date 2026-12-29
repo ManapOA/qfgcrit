@@ -276,3 +276,11 @@ section h2,
     height: 158px;
   }
 }
+
+.drawNotice {
+  padding: 12px 16px;
+  border-left: 3px solid var(--red);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 15px;
+}
