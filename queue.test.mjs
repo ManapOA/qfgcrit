@@ -142,7 +142,20 @@ now = Date.parse("2027-01-01T00:00:00+05:00");
 sent.length = 0;
 await tick(live);
 assert.equal(sent.length, 15);
-assert.equal(sent.filter((m) => m.text.includes("Резерв")).length, 7);
+assert.equal(
+  sent.filter((m) => m.text.includes("Ты выиграла бесплатный лот")).length,
+  3,
+);
+assert.equal(
+  sent.filter((m) => m.text.includes("Ты получила скидку 50%")).length,
+  3,
+);
+assert.ok(
+  sent.every(
+    (m) => !m.text.includes("№") && JSON.stringify(m).includes("/draw/results"),
+  ),
+);
+assert.equal(sent.filter((m) => m.text.includes("Ты в резерве")).length, 7);
 await tick(live);
 assert.equal(sent.length, 15);
 let rows = (await list()).rows;
@@ -156,7 +169,7 @@ assert.equal(rows[0].username, "rider1");
 assert.equal(rows.filter((t) => t.deadline).length, 6);
 await send(4, "/confirm");
 const refusal = await send(3, "Отказаться");
-assert.match(refusal.text, /Ты отказался от участия/);
+assert.match(refusal.text, /Ты отказалась от участия/);
 assert.equal(
   refusal.reply_markup.inline_keyboard[0][0].url,
   "https://fixiecrit.fawk3sss.workers.dev/draw/results",
@@ -182,7 +195,7 @@ assert.equal(
   db.prepare("select count(*) n from tickets where code=?").get(key).n,
   1,
 );
-assert.match((await send(24, "Завершить тест")).text, /Бесплатно/);
+assert.match((await send(24, "Завершить тест")).text, /бесплатный лот/);
 assert.match((await send(24, "Я приду")).text, /подтверждено/);
 await send(24, "/delete");
 assert.equal(
@@ -225,4 +238,26 @@ assert.equal(reports.length, 1);
 assert.match(reports[0].text, /@rider4/);
 assert.doesNotMatch(reports[0].text, /@rider3\b/);
 assert.match((await send(91, "/winners")).text, /Скидка 50%/);
+db.exec(
+  "UPDATE tickets SET state='waiting',deadline=NULL,notified='Резерв' WHERE code='main'; UPDATE tickets SET state='no' WHERE uid=1; UPDATE tickets SET state='yes' WHERE uid BETWEEN 2 AND 6",
+);
+await refresh(env, "main");
+await tick(live);
+const finalized = () =>
+  sent.filter((m) => m.text.includes("Все победительницы"));
+assert.equal(finalized().length, 0);
+env.TELEGRAM_BOT_TOKEN = "mock";
+await send(7, "Я приду");
+assert.equal(finalized().length, 6);
+assert.ok(
+  finalized().every(
+    (m) =>
+      m.chat_id >= 8 &&
+      m.reply_markup.inline_keyboard[0][0].url.endsWith("/results"),
+  ),
+);
+await send(7, "Я приду");
+await tick(live);
+assert.equal(finalized().length, 6);
+assert.match((await send(8, "Мой статус")).text, /Все победительницы/);
 console.log("Queue OK");

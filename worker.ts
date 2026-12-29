@@ -24,7 +24,7 @@ const app = new Hono<{
 }>().basePath("/api");
 const ready = (e: Bindings) =>
   !!(e.PHONE && e.RECEIVER && e.PHONE !== "TEST" && e.RECEIVER !== "TEST");
-app.post("/telegram", (c) => telegram(c.req.raw, c.env));
+app.post("/telegram", (c) => telegram(c.req.raw, c.env, c.executionCtx));
 app.use("*", async (c, next) => {
   c.header("Cache-Control", "no-store");
   if (

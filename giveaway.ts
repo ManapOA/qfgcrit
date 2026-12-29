@@ -138,12 +138,54 @@ const keyboard = (test: boolean, canConfirm: boolean, open: boolean) => ({
   resize_keyboard: true,
 });
 const resultsButton = (url: string) => ({
-  inline_keyboard: [[{ text: "Посмотреть результаты", url }]],
+  inline_keyboard: [[{ text: "Полный список результатов", url }]],
 });
 const format = {
   parse_mode: "HTML",
   link_preview_options: { is_disabled: true },
 };
+const finalNotice =
+  "Розыгрыш завершён! Все победительницы подтвердили участие. Свободных лотов больше нет.\n\nСпасибо за участие! Будем рады видеть тебя на гонке.";
+const finished = (db: D1Database, code: string) =>
+  db
+    .prepare(
+      "SELECT count(*) AS done FROM tickets WHERE code=? AND state='yes' HAVING count(*)=?",
+    )
+    .bind(code, prizeSlots)
+    .first();
+function finalMessage() {
+  return {
+    ...format,
+    text: headingText + "\n\n" + finalNotice,
+    reply_markup: resultsButton(site + "/results"),
+  };
+}
+async function notifyReserve(env: Env, limit: number) {
+  if (!env.TELEGRAM_BOT_TOKEN) return;
+  const now = Date.now();
+  const lease = "sending:" + now;
+  const { results } = await env.DB.prepare(
+    `UPDATE tickets SET notified=? WHERE id IN (
+ SELECT id FROM tickets WHERE code='main' AND state='waiting' AND deadline IS NULL
+ AND (notified IS NULL OR notified='Резерв' OR (notified LIKE 'sending:%' AND CAST(substr(notified,9) AS INTEGER)<?))
+ ORDER BY id LIMIT ?) RETURNING uid,id`,
+  )
+    .bind(lease, now - 120000, limit)
+    .all<{ uid: number; id: number }>();
+  for (let i = 0; i < results.length; i += 5) {
+    const batch = results.slice(i, i + 5);
+    const sent = await Promise.all(
+      batch.map((t) => deliver(env, t.uid, finalMessage())),
+    );
+    const changes = batch.map((t, j) =>
+      env.DB.prepare(
+        "UPDATE tickets SET notified=? WHERE id=? AND notified=?",
+      ).bind(sent[j] ? "closed" : "Резерв", t.id, lease),
+    );
+    await env.DB.batch(changes);
+  }
+}
+
 function result(t: Ticket, test: boolean) {
   const pending = t.state === "waiting" && t.active <= prizeSlots;
   const url = site + "/results" + (test ? "#" + t.code : "");
@@ -153,35 +195,40 @@ function result(t: Ticket, test: boolean) {
       ...format,
       text:
         heading +
-        "❌ Ты отказался от участия.\n\n" +
+        "❌ Ты отказалась от участия.\n\n" +
         (test
           ? "Тестовое место освобождено. Удалить тест — /delete."
           : "Если в очереди есть участницы, место перейдёт следующей."),
       reply_markup: resultsButton(url),
     };
+  const win =
+    t.active <= freeSlots
+      ? "Поздравляем! Ты выиграла бесплатный лот!"
+      : "Поздравляем! Ты получила скидку 50% на лот!";
   const answer =
-    t.state === "yes"
-      ? "✅ Участие подтверждено."
-      : t.state === "expired"
-        ? "Время подтверждения истекло."
-        : pending
-          ? t.deadline
-            ? "Подтверди участие до " +
-              new Date(t.deadline + 18000000).toISOString().slice(11, 19) +
-              " по Астане."
-            : "Ожидай приглашения в течение минуты."
-          : "Если место освободится, бот напишет тебе.";
+    t.state === "expired"
+      ? "Время подтверждения истекло."
+      : t.active > prizeSlots
+        ? "Приём заявок завершён. Ты в резерве. Если освободится лот, бот сразу напишет тебе."
+        : "<b>" +
+          win +
+          "</b>\n\n" +
+          (t.state === "yes"
+            ? "✅ Участие подтверждено. Ждём тебя на гонке!"
+            : t.deadline
+              ? "На подтверждение — 15 минут. Нажми «Я приду» до " +
+                new Date(t.deadline + 18000000).toISOString().slice(11, 19) +
+                " по Астане. Если не успеешь, лот перейдёт следующей участнице."
+              : "Ожидай приглашения в течение минуты.");
   const controls = test || pending;
   return {
     ...format,
     text:
       heading +
-      "Заявка №" +
-      t.place +
-      (t.state === "expired" ? "" : " · <b>" + prize(t) + "</b>") +
-      "\n\n" +
       answer +
-      (controls ? '\n\n<a href="' + url + '">Посмотреть результаты</a>' : ""),
+      (controls
+        ? '\n\n<a href="' + url + '">Полный список результатов</a>'
+        : ""),
     reply_markup: controls
       ? keyboard(test, pending && !!t.deadline, false)
       : resultsButton(url),
@@ -213,11 +260,13 @@ export async function refresh(env: Env, code: string, notify = true) {
       ),
   ]);
   if (!notify || !env.TELEGRAM_BOT_TOKEN || now >= cutoff) return;
+  const complete = code === "main" && !!(await finished(db, code));
+  if (complete) await notifyReserve(env, 12);
   const { results } = await db
     .prepare(
-      "SELECT * FROM queue_order WHERE code=? AND state IN ('waiting','yes') AND (deadline IS NOT NULL OR active>?) AND (notified IS NULL OR (active<=? AND notified<>'Бесплатно') OR (active<=? AND notified='Резерв')) ORDER BY id LIMIT 18",
+      "SELECT * FROM queue_order WHERE code=? AND state IN ('waiting','yes') AND (deadline IS NOT NULL OR (active>? AND ?=0)) AND (notified IS NULL OR (active<=? AND notified<>'Бесплатно') OR (active<=? AND notified='Резерв')) ORDER BY id LIMIT 18",
     )
-    .bind(code, prizeSlots, freeSlots, prizeSlots)
+    .bind(code, prizeSlots, Number(complete), freeSlots, prizeSlots)
     .all<Ticket>();
   for (let i = 0; i < results.length; i += 5) {
     const batch = results.slice(i, i + 5);
@@ -228,8 +277,8 @@ export async function refresh(env: Env, code: string, notify = true) {
       .filter((_, j) => sent[j])
       .map((t) =>
         db
-          .prepare("UPDATE tickets SET notified=? WHERE id=?")
-          .bind(prize(t), t.id),
+          .prepare("UPDATE tickets SET notified=? WHERE id=? AND notified IS ?")
+          .bind(prize(t), t.id, t.notified),
       );
     if (changes.length) await db.batch(changes);
   }
@@ -295,7 +344,7 @@ export async function broadcast(env: Env) {
       prizeSummary +
       "\n\n" +
       (closing
-        ? "Приём завершён. Результаты уже на сайте."
+        ? "Розыгрыш завершён! Результаты уже на сайте. Спасибо за интерес к гонке!"
         : state === "open"
           ? "🏁 Приём открыт!\n\n" +
             joinHelp(true) +
@@ -481,7 +530,11 @@ type Update = {
     date: number;
   };
 };
-export async function telegram(request: Request, env: Env) {
+export async function telegram(
+  request: Request,
+  env: Env,
+  ctx?: Pick<ExecutionContext, "waitUntil">,
+) {
   const header = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
   if (
     !header ||
@@ -671,9 +724,9 @@ export async function telegram(request: Request, env: Env) {
   if (status === "closed") {
     if (test) await refresh(env, code, false);
     if (["Я приду", "Отказаться", "/confirm", "/decline"].includes(cmd)) {
-      await db
+      const changed = await db
         .prepare(
-          "UPDATE tickets SET state=?,answered=? WHERE uid=? AND code=? AND state='waiting' AND deadline>?",
+          "UPDATE tickets SET state=?,answered=? WHERE uid=? AND code=? AND state='waiting' AND deadline>? RETURNING state",
         )
         .bind(
           ["Я приду", "/confirm"].includes(cmd) ? "yes" : "no",
@@ -682,8 +735,13 @@ export async function telegram(request: Request, env: Env) {
           code,
           now,
         )
-        .run();
+        .first<{ state: string }>();
       if (test) await refresh(env, code, false);
+      else if (changed?.state === "yes" && (await finished(db, code))) {
+        const work = notifyReserve(env, 25);
+        if (ctx) ctx.waitUntil(work);
+        else await work;
+      }
     }
   }
   const t = await db
@@ -710,6 +768,15 @@ export async function telegram(request: Request, env: Env) {
       headingText + "\n\nПриём завершён.",
       resultsButton(site + "/results"),
     );
+  if (
+    !test &&
+    t.state === "waiting" &&
+    t.active > prizeSlots &&
+    (await finished(db, code))
+  ) {
+    const msg = finalMessage();
+    return reply(msg.text, msg.reply_markup);
+  }
   const out = result(t, test);
   return reply(out.text, out.reply_markup);
 }
