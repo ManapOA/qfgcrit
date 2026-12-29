@@ -29,11 +29,13 @@ const answers = {
   yes: "Участие подтверждено",
   no: "Отказ",
   expired: "Время истекло",
+  reserve_closed: "Резерв · завершён",
 };
 type Info = {
   phase: keyof typeof status;
   starts?: number;
   ends: number;
+  confirmUntil?: number;
   revision: number;
   stream: string;
   rows?: {
@@ -369,7 +371,10 @@ function Page() {
           {!admin && !test && (
             <p className="drawNotice" role="status">
               {closed
-                ? "Результаты опубликованы. Проверь сообщения бота. На подтверждение места даётся 15 минут."
+                ? info.confirmUntil && Date.now() >= info.confirmUntil
+                  ? "Розыгрыш завершён. Итоговый список участниц опубликован."
+                  : "Результаты опубликованы. Проверь сообщения бота. На подтверждение места даётся 15 минут." +
+                    (info.confirmUntil ? " Подтверждение завершится " + date(info.confirmUntil) + " по Астане." : "")
                 : info.phase === "open"
                   ? "Приём открыт! Нажми «" +
                     joinLabel +

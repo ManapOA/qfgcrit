@@ -8,3 +8,7 @@ export const prizeSummary = `Первые ${freeSlots} участницы пол
 
 export const startNotice =
   "Как только откроется приём заявок, бот отправит анонс всем, кто нажал «Запустить» (/start) и не отключил уведомления.";
+
+// Fixed schedule for this New Year draw (Astana, UTC+5).
+export const resultsAt = Date.parse("2027-01-01T12:00:00+05:00");
+export const confirmationEndsAt = Date.parse("2027-01-01T14:00:00+05:00");

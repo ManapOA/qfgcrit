@@ -84,8 +84,12 @@ await send(56, "/start notify");
 await send(56, "/stop");
 await tick(live);
 assert.equal(sent.length, 0);
-db.exec("update giveaways set published=1");
+// Simulate a deployed, already published round with the old closing date.
+db.exec("update giveaways set published=1, ends=" + Date.parse("2027-01-01T00:00:00+05:00"));
+const oldRound = db.prepare("SELECT * FROM giveaways WHERE code='main'").get();
 const start = (await round(DB, "main")).starts;
+assert.equal(start, oldRound.starts);
+assert.equal((await round(DB, "main")).revision, oldRound.revision + 1);
 const openNow = now;
 now = start - 1000;
 await tick(live);
@@ -102,7 +106,7 @@ const women = "Участвовать · Женская категория";
 assert.equal(start, Date.parse("2026-12-30T00:00:00+05:00"));
 assert.equal(
   (await round(DB, "main")).ends,
-  Date.parse("2027-01-01T00:00:00+05:00"),
+  Date.parse("2027-01-01T12:00:00+05:00"),
 );
 db.exec("INSERT INTO draw_organizers(username) VALUES ('staff_a'),('staff_b')");
 assert.match((await send(97, "/start", now, "STAFF_A")).text, /включены/);
@@ -137,10 +141,37 @@ assert.match((await send(1, women)).text, /Заявка принята/);
 for (let i = 1; i <= 13; i++) await send(i, women);
 await send(3, women);
 assert.equal((await list()).rows, undefined);
+const noon = Date.parse("2027-01-01T12:00:00+05:00");
+db.exec(
+  "INSERT INTO draw_organizers(username) VALUES('owner'); INSERT INTO winner_report(code,recipient,due,candidate) VALUES('main','owner'," +
+    noon +
+    ",91)",
+);
+global.fetch = async (url, opts) => {
+  if (url.endsWith("/getChat"))
+    return {
+      ok: true,
+      json: async () => ({
+        result: { id: 91, username: "Owner", type: "private" },
+      }),
+    };
+  sent.push(JSON.parse(opts.body));
+  return { ok: true };
+};
+assert.match((await send(77, "/winners")).text, /только получателю/);
 now = Date.parse("2027-01-01T00:00:00+05:00");
 sent.length = 0;
 await tick(live);
+assert.equal(sent.length, 0);
+assert.equal(db.prepare("SELECT due FROM winner_report").get().due,
+  Date.parse("2027-01-01T14:00:00+05:00"));
+assert.equal((await list()).phase, "open");
+assert.equal((await list()).rows, undefined);
+assert.equal(db.prepare("select count(*) n from tickets").get().n, 13);
+now = Date.parse("2027-01-01T12:00:00+05:00");
+await tick(live);
 assert.equal(sent.length, 15);
+assert.equal(sent.filter(m => m.chat_id === 91).length, 0);
 assert.equal(
   sent.filter((m) => m.text.includes("Ты выиграла бесплатный лот")).length,
   3,
@@ -207,35 +238,6 @@ assert.ok(
   sent.some((x) => x.chat_id === 55 && x.text.includes("Результаты уже")),
 );
 
-const noon = Date.parse("2027-01-01T12:00:00+05:00");
-db.exec(
-  "INSERT INTO draw_organizers(username) VALUES('owner'); INSERT INTO winner_report(code,recipient,due,candidate) VALUES('main','owner'," +
-    noon +
-    ",91)",
-);
-global.fetch = async (url, opts) => {
-  if (url.endsWith("/getChat"))
-    return {
-      ok: true,
-      json: async () => ({
-        result: { id: 91, username: "Owner", type: "private" },
-      }),
-    };
-  sent.push(JSON.parse(opts.body));
-  return { ok: true };
-};
-assert.match((await send(77, "/winners")).text, /только получателю/);
-await tick(live);
-now = noon - 1;
-await tick(live);
-assert.equal(sent.filter((m) => m.chat_id === 91).length, 0);
-now = noon;
-await tick(live);
-await tick(live);
-const reports = sent.filter((m) => m.chat_id === 91);
-assert.equal(reports.length, 1);
-assert.match(reports[0].text, /@rider4/);
-assert.doesNotMatch(reports[0].text, /@rider3\b/);
 assert.match((await send(91, "/winners")).text, /Скидка 50%/);
 db.exec(
   "UPDATE tickets SET state='waiting',deadline=NULL,notified='Резерв' WHERE code='main'; UPDATE tickets SET state='no' WHERE uid=1; UPDATE tickets SET state='yes' WHERE uid BETWEEN 2 AND 6",
@@ -259,4 +261,30 @@ await send(7, "Я приду");
 await tick(live);
 assert.equal(finalized().length, 6);
 assert.match((await send(8, "Мой статус")).text, /Все победительницы/);
+// At 13:45 a complete last 15-minute window is still possible.
+const finalAt = Date.parse("2027-01-01T14:00:00+05:00");
+now = finalAt - 900000;
+db.exec("UPDATE tickets SET state='waiting', deadline=NULL, notified=NULL WHERE uid=7 AND code='main'");
+await refresh(env, "main");
+assert.equal(db.prepare("SELECT deadline FROM tickets WHERE uid=7 AND code='main'").get().deadline, finalAt);
+now++;
+// After 13:45 no replacement gets a shorter confirmation window.
+await send(7, "/decline");
+await tick(live);
+assert.equal(db.prepare("SELECT deadline FROM tickets WHERE uid=8 AND code='main'").get().deadline, null);
+assert.equal(sent.filter((m) => m.chat_id === 91).length, 0);
+now = finalAt - 1;
+await tick(live);
+assert.equal(sent.filter((m) => m.chat_id === 91).length, 0);
+now = finalAt;
+await tick(live);
+await tick(live);
+const reports = sent.filter((m) => m.chat_id === 91);
+assert.equal(reports.length, 1);
+assert.match(reports[0].text, /@rider4/);
+assert.doesNotMatch(reports[0].text, /@rider7\b|Ещё не подтвердили/);
+assert.match(reports[0].text, /14:00/);
+assert.equal((await list()).rows.find(t => t.username === "rider8").state, "reserve_closed");
+await send(8, "/confirm");
+assert.equal(db.prepare("SELECT state FROM tickets WHERE uid=8 AND code='main'").get().state, "waiting");
 console.log("Queue OK");

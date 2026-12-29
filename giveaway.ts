@@ -5,6 +5,8 @@ import {
   category,
   joinLabel,
   prizeSummary,
+  resultsAt,
+  confirmationEndsAt,
 } from "./drawRules";
 import { equalSecret } from "./auth";
 import { raceStart } from "./raceInfo";
@@ -37,13 +39,27 @@ type Ticket = {
 };
 const minutes = 15 * 60000;
 const site = "https://fixiecrit.fawk3sss.workers.dev/draw";
-export const round = (db: D1Database, code: string) =>
-  db
-    .prepare(
+const oldResultsAt = Date.parse("2027-01-01T00:00:00+05:00");
+
+// Production already has a scheduled round in D1. Move only its old closing
+// time, before that closing time can be reached. Never reset tickets or start.
+export async function round(db: D1Database, code: string) {
+  const read = () =>
+    db.prepare(
       "SELECT * FROM giveaways WHERE code=? AND (expires IS NULL OR expires>?)",
-    )
-    .bind(code, Date.now())
-    .first<Round>();
+    ).bind(code, Date.now()).first<Round>();
+  const r = await read();
+  if (code === "main" && r?.ends === oldResultsAt && Date.now() < oldResultsAt) {
+    await db.prepare(
+      "UPDATE giveaways SET ends=?,revision=revision+1 WHERE code='main' AND ends=? AND ?<?",
+    ).bind(resultsAt, oldResultsAt, Date.now(), oldResultsAt).run();
+    return read();
+  }
+  return r;
+}
+const fixedSchedule = (r: Round) => r.code === "main" && r.ends === resultsAt;
+const cutoffFor = (r: Round) =>
+  fixedSchedule(r) ? confirmationEndsAt : r.expires ?? raceStart;
 function phase(r: Round) {
   return !r.published
     ? "draft"
@@ -68,6 +84,7 @@ export async function report(db: D1Database, r: Round, admin = false) {
     starts:
       admin || status === "open" || status === "closed" ? r.starts : undefined,
     ends: r.ends,
+    confirmUntil: fixedSchedule(r) ? confirmationEndsAt : undefined,
     stream: admin || r.published ? r.stream : "",
     test: !!r.expires,
   };
@@ -76,6 +93,7 @@ export async function report(db: D1Database, r: Round, admin = false) {
     .prepare("SELECT * FROM queue_order WHERE code=? ORDER BY id")
     .bind(r.code)
     .all<Ticket>();
+  const finalized = fixedSchedule(r) && Date.now() >= confirmationEndsAt;
   return {
     ...info,
     revision: admin ? r.revision : undefined,
@@ -83,8 +101,13 @@ export async function report(db: D1Database, r: Round, admin = false) {
       place: t.place,
       joined: t.joined,
       username: t.username,
-      state: t.state,
-      prize: status === "closed" ? prize(t) : "—",
+      state: finalized && t.state === "waiting"
+        ? t.deadline === null ? "reserve_closed" : "expired"
+        : t.state,
+      prize: status !== "closed" ? "—"
+        : finalized && t.state === "waiting"
+          ? t.deadline === null ? "Резерв" : "—"
+          : prize(t),
       deadline: t.deadline,
       answered: t.answered,
       uid: admin ? t.uid : undefined,
@@ -241,7 +264,7 @@ export async function refresh(env: Env, code: string, notify = true) {
     r = await round(db, code);
   if (!r || phase(r) !== "closed") return;
   const now = Date.now(),
-    cutoff = r.expires ?? raceStart;
+    cutoff = cutoffFor(r);
   await db.batch([
     db
       .prepare(
@@ -255,7 +278,7 @@ export async function refresh(env: Env, code: string, notify = true) {
       .bind(
         Math.min(now + minutes, cutoff),
         code,
-        now,
+        fixedSchedule(r) ? now + minutes - 1 : now,
         cutoff,
         code,
         prizeSlots,
@@ -378,7 +401,7 @@ export async function broadcast(env: Env) {
       .run();
 }
 
-const reportTime = "1 января 2027 в 12:00 по Астане";
+const reportTime = "1 января 2027 в 14:00 по Астане";
 async function winnerText(db: D1Database) {
   const { results } = await db
     .prepare(
@@ -402,7 +425,7 @@ async function winnerText(db: D1Database) {
       )
       .join("\n") || "Пока нет");
   const confirmed = results.filter((t) => t.state === "yes");
-  const pending = results.filter((t) => t.state === "waiting");
+  const pending = results.filter((t) => t.state === "waiting" && t.deadline !== null && t.deadline > Date.now());
   return [
     headingText,
     "Итоги на " +
@@ -416,6 +439,8 @@ async function winnerText(db: D1Database) {
       "Скидка 50%",
       confirmed.filter((t) => t.active > freeSlots),
     ),
+    "Подтверждено: " + confirmed.length + " из " + prizeSlots +
+      ". Не подтверждено: " + (prizeSlots - confirmed.length) + ".",
     ...(pending.length
       ? [
           group("Ещё не подтвердили", pending),
@@ -431,7 +456,7 @@ async function reportTick(env: Env) {
   if (!token || now >= raceStart) return;
   const job = await db
     .prepare(
-      `SELECT w.*,o.uid FROM winner_report w JOIN draw_organizers o ON o.username=w.recipient JOIN giveaways g ON g.code=w.code
+      `SELECT w.*,o.uid,g.ends AS round_ends FROM winner_report w JOIN draw_organizers o ON o.username=w.recipient JOIN giveaways g ON g.code=w.code
  WHERE w.code='main' AND w.sent_at IS NULL AND w.retry_at<=? AND g.published=1 AND g.ends<=w.due`,
     )
     .bind(now)
@@ -440,8 +465,16 @@ async function reportTick(env: Env) {
       uid: number | null;
       candidate: number | null;
       due: number;
+      round_ends: number;
     }>();
   if (!job) return;
+  // Keep the existing recipient and delivery state; only postpone the old job.
+  if (job.due === resultsAt && job.round_ends === resultsAt) {
+    await db.prepare(
+      "UPDATE winner_report SET due=? WHERE code='main' AND due=? AND sent_at IS NULL",
+    ).bind(confirmationEndsAt, resultsAt).run();
+    job.due = confirmationEndsAt;
+  }
   if (!job.uid && job.candidate) {
     const response = await fetch(
       "https://api.telegram.org/bot" + token + "/getChat",
@@ -710,8 +743,10 @@ export async function telegram(
       .run();
   }
   if (status === "closed") {
-    if (test) await refresh(env, code, false);
-    if (["Я приду", "Отказаться", "/confirm", "/decline"].includes(cmd)) {
+    if (test || (fixedSchedule(r) && now >= confirmationEndsAt))
+      await refresh(env, code, false);
+    if (now < cutoffFor(r) &&
+        ["Я приду", "Отказаться", "/confirm", "/decline"].includes(cmd)) {
       const changed = await db
         .prepare(
           "UPDATE tickets SET state=?,answered=? WHERE uid=? AND code=? AND state='waiting' AND deadline>? RETURNING state",
@@ -765,6 +800,11 @@ export async function telegram(
     const msg = finalMessage();
     return reply(msg.text, msg.reply_markup);
   }
+  if (fixedSchedule(r) && now + minutes > confirmationEndsAt && t.state === "waiting" && t.deadline === null)
+    return reply(
+      headingText + "\n\nНовые приглашения из резерва больше не выдаются. Спасибо за участие!",
+      resultsButton(site + "/results"),
+    );
   const out = result(t, test);
   return reply(out.text, out.reply_markup);
 }
