@@ -1,4 +1,4 @@
-import { category, joinLabel } from "./drawRules";
+import { freeSlots, prizeSlots, category, joinLabel } from "./drawRules";
 import { DrawGuide } from "./DrawGuide";
 import { api } from "./shared";
 import { Login } from "./Login";
@@ -90,8 +90,8 @@ function Log({ info }: { info: Info }) {
             </time>
             <strong>
               {t.prize}
-              {(t.prize === "Бесплатно" && t.place > 5) ||
-              (t.prize === "−50%" && t.place > 10)
+              {(t.prize === "Бесплатно" && t.place > freeSlots) ||
+              (t.prize === "−50%" && t.place > prizeSlots)
                 ? " ↑"
                 : ""}
             </strong>
@@ -302,10 +302,14 @@ function Page() {
           <h2 className="drawCategory">{category} · Только для девушек</h2>
           <div className="pair awards">
             <div>
-              <b>01–05</b>Бесплатный лот
+              <b>01–{String(freeSlots).padStart(2, "0")}</b>Бесплатный лот
             </div>
             <div>
-              <b>06–10</b>Лот со скидкой 50%
+              <b>
+                {String(freeSlots + 1).padStart(2, "0")}–
+                {String(prizeSlots).padStart(2, "0")}
+              </b>
+              Лот со скидкой 50%
             </div>
           </div>
           <section className="action" aria-live="polite">

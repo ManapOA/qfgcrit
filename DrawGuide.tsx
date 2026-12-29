@@ -1,4 +1,4 @@
-import { joinLabel } from "./drawRules";
+import { freeSlots, prizeSlots, prizeSummary, joinLabel } from "./drawRules";
 const steps = [
   {
     title: "Подай заявку",
@@ -74,7 +74,13 @@ const steps = [
               strokeDasharray="3 3"
             />
             <text x="39" y="26" fontSize="17">
-              {["1–5", "6–10", "11+"][i]}
+              {
+                [
+                  "1–" + freeSlots,
+                  freeSlots + 1 + "–" + prizeSlots,
+                  prizeSlots + 1 + "+",
+                ][i]
+              }
             </text>
             <text x="140" y="26" fontSize="16">
               {label}
@@ -148,7 +154,7 @@ export function DrawGuide() {
               aria-label={
                 [
                   "Кнопка «" + joinLabel + "» в Telegram",
-                  "Места 1–5 — бесплатный лот, 6–10 — лот со скидкой 50%, с 11-го места резерв",
+                  prizeSummary,
                   "15 минут на ответ «Я приду»",
                 ][i]
               }
@@ -181,9 +187,9 @@ export function DrawGuide() {
           записал заявки. Запуск бота сам по себе места не даёт.
         </p>
         <p>
-          С 11-го места начинается резерв. Бот напишет, если до тебя дойдёт
-          очередь. Если ты уже подтвердила участие со скидкой и получила
-          бесплатный лот, повторно подтверждать участие не нужно.
+          С {prizeSlots + 1}-го места начинается резерв. Бот напишет, если до
+          тебя дойдёт очередь. Если ты уже подтвердила участие со скидкой и
+          получила бесплатный лот, повторно подтверждать участие не нужно.
         </p>
       </details>
     </>

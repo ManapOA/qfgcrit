@@ -1,4 +1,10 @@
-import { category, joinLabel, prizeSummary } from "./drawRules";
+import {
+  freeSlots,
+  prizeSlots,
+  category,
+  joinLabel,
+  prizeSummary,
+} from "./drawRules";
 import { equalSecret } from "./auth";
 import { raceStart } from "./raceInfo";
 type Env = {
@@ -49,9 +55,9 @@ function phase(r: Round) {
 const prize = (t: Ticket) =>
   t.state === "no" || t.state === "expired"
     ? "—"
-    : t.active <= 5
+    : t.active <= freeSlots
       ? "Бесплатно"
-      : t.active <= 10
+      : t.active <= prizeSlots
         ? "−50%"
         : "Резерв";
 export async function report(db: D1Database, r: Round, admin = false) {
@@ -139,7 +145,7 @@ const format = {
   link_preview_options: { is_disabled: true },
 };
 function result(t: Ticket, test: boolean) {
-  const pending = t.state === "waiting" && t.active <= 10;
+  const pending = t.state === "waiting" && t.active <= prizeSlots;
   const url = site + "/results" + (test ? "#" + t.code : "");
   const heading = headingText + (test ? " · Тест" : "") + "\n\n";
   if (t.state === "no")
@@ -195,16 +201,23 @@ export async function refresh(env: Env, code: string, notify = true) {
       .bind(code, now),
     db
       .prepare(
-        `UPDATE tickets SET deadline=? WHERE code=? AND deadline IS NULL AND state='waiting' AND ? < ? AND id IN (SELECT id FROM queue_order WHERE code=? AND active<=10)`,
+        `UPDATE tickets SET deadline=? WHERE code=? AND deadline IS NULL AND state='waiting' AND ? < ? AND id IN (SELECT id FROM queue_order WHERE code=? AND active<=?)`,
       )
-      .bind(Math.min(now + minutes, cutoff), code, now, cutoff, code),
+      .bind(
+        Math.min(now + minutes, cutoff),
+        code,
+        now,
+        cutoff,
+        code,
+        prizeSlots,
+      ),
   ]);
   if (!notify || !env.TELEGRAM_BOT_TOKEN || now >= cutoff) return;
   const { results } = await db
     .prepare(
-      "SELECT * FROM queue_order WHERE code=? AND state IN ('waiting','yes') AND (deadline IS NOT NULL OR active>10) AND (notified IS NULL OR (active<=5 AND notified<>'Бесплатно') OR (active<=10 AND notified='Резерв')) ORDER BY id LIMIT 18",
+      "SELECT * FROM queue_order WHERE code=? AND state IN ('waiting','yes') AND (deadline IS NOT NULL OR active>?) AND (notified IS NULL OR (active<=? AND notified<>'Бесплатно') OR (active<=? AND notified='Резерв')) ORDER BY id LIMIT 18",
     )
-    .bind(code)
+    .bind(code, prizeSlots, freeSlots, prizeSlots)
     .all<Ticket>();
   for (let i = 0; i < results.length; i += 5) {
     const batch = results.slice(i, i + 5);

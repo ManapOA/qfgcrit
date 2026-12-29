@@ -111,7 +111,7 @@ assert.match(sent[1].text, /Приём открыт/);
 for (const message of sent) {
   assert.match(
     message.text,
-    /бесплатный лот, следующие 5 — лот со скидкой 50%/,
+    /Первые 3 участницы получают бесплатный лот, следующие 3 — лот со скидкой 50%/,
   );
   assert.match(message.text, /Участвовать/);
   assert.match(message.text, /Заявка принята/);
@@ -141,18 +141,19 @@ now = Date.parse("2027-01-01T00:00:00+05:00");
 sent.length = 0;
 await tick(live);
 assert.equal(sent.length, 15);
-assert.equal(sent.filter((m) => m.text.includes("Резерв")).length, 3);
+assert.equal(sent.filter((m) => m.text.includes("Резерв")).length, 7);
 await tick(live);
 assert.equal(sent.length, 15);
 let rows = (await list()).rows;
 assert.equal(rows.length, 13);
 assert.deepEqual(
-  [4, 5, 9, 10].map((i) => rows[i].prize),
+  [2, 3, 5, 6].map((i) => rows[i].prize),
   ["Бесплатно", "−50%", "−50%", "Резерв"],
 );
 assert.equal(rows[0].uid, undefined);
 assert.equal(rows[0].username, "rider1");
-await send(6, "/confirm");
+assert.equal(rows.filter((t) => t.deadline).length, 6);
+await send(4, "/confirm");
 const refusal = await send(3, "Отказаться");
 assert.match(refusal.text, /Ты отказался от участия/);
 assert.equal(
@@ -162,14 +163,14 @@ assert.equal(
 assert.deepEqual(await send(3, "Мой статус"), refusal);
 await refresh(env, "main");
 rows = (await list()).rows;
-assert.equal(rows[5].state, "yes");
-assert.equal(rows[5].prize, "Бесплатно");
-assert.equal(rows[10].prize, "−50%");
+assert.equal(rows[3].state, "yes");
+assert.equal(rows[3].prize, "Бесплатно");
+assert.equal(rows[6].prize, "−50%");
 now += 900001;
 await tick(env);
 rows = (await list()).rows;
 assert.equal(rows[0].state, "expired");
-assert.equal(rows[11].deadline, now + 900000);
+assert.equal(rows[7].deadline, now + 900000);
 const key = "a".repeat(32);
 db.prepare(
   "INSERT INTO giveaways(code,starts,ends,published,expires) VALUES(?,?,?,1,?)",
