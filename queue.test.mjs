@@ -21,6 +21,7 @@ for (const file of [
   "0009_queue",
   "0010_draw_alerts",
   "0011_draw_organizers",
+  "0012_winner_report",
 ])
   db.exec(readFileSync("migrations/" + file + ".sql", "utf8"));
 const DB = {
@@ -32,14 +33,14 @@ const DB = {
         return this;
       },
       run() {
-        return stmt.run(...this.args);
+        return stmt.run(...(this.args ?? []));
       },
       first(k) {
-        const v = stmt.get(...this.args);
+        const v = stmt.get(...(this.args ?? []));
         return k ? v?.[k] : v;
       },
       all() {
-        return { results: stmt.all(...this.args) };
+        return { results: stmt.all(...(this.args ?? [])) };
       },
     };
   },
@@ -194,4 +195,34 @@ assert.ok(
   sent.some((x) => x.chat_id === 55 && x.text.includes("Результаты уже")),
 );
 
+const noon = Date.parse("2027-01-01T12:00:00+05:00");
+db.exec(
+  "INSERT INTO draw_organizers(username) VALUES('owner'); INSERT INTO winner_report(code,recipient,due,candidate) VALUES('main','owner'," +
+    noon +
+    ",91)",
+);
+global.fetch = async (url, opts) => {
+  if (url.endsWith("/getChat"))
+    return {
+      ok: true,
+      json: async () => ({
+        result: { id: 91, username: "Owner", type: "private" },
+      }),
+    };
+  sent.push(JSON.parse(opts.body));
+  return { ok: true };
+};
+assert.match((await send(77, "/winners")).text, /только получателю/);
+await tick(live);
+now = noon - 1;
+await tick(live);
+assert.equal(sent.filter((m) => m.chat_id === 91).length, 0);
+now = noon;
+await tick(live);
+await tick(live);
+const reports = sent.filter((m) => m.chat_id === 91);
+assert.equal(reports.length, 1);
+assert.match(reports[0].text, /@rider4/);
+assert.doesNotMatch(reports[0].text, /@rider3\b/);
+assert.match((await send(91, "/winners")).text, /Скидка 50%/);
 console.log("Queue OK");

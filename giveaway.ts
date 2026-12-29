@@ -259,7 +259,12 @@ const alertKeyboard = (enabled: boolean) => ({
   keyboard: [[enabled ? alertOff : alertOn], ["Мой статус"]],
   resize_keyboard: true,
 });
-async function deliver(env: Env, uid: number, body: object) {
+async function deliver(
+  env: Env,
+  uid: number,
+  body: object,
+  skipBlocked = true,
+) {
   const response = await fetch(
     "https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage",
     {
@@ -270,7 +275,7 @@ async function deliver(env: Env, uid: number, body: object) {
     },
   ).catch(() => null);
   await response?.body?.cancel();
-  return response?.ok || response?.status === 403;
+  return response?.ok || (skipBlocked && response?.status === 403);
 }
 export async function broadcast(env: Env) {
   if (!env.TELEGRAM_BOT_TOKEN) return;
@@ -336,11 +341,137 @@ export async function broadcast(env: Env) {
       .run();
 }
 
+const reportTime = "1 января 2027 в 12:00 по Астане";
+async function winnerText(db: D1Database) {
+  const { results } = await db
+    .prepare(
+      "SELECT * FROM queue_order WHERE code='main' AND state IN ('waiting','yes') AND active<=? ORDER BY id",
+    )
+    .bind(prizeSlots)
+    .all<Ticket>();
+  const group = (name: string, rows: Ticket[]) =>
+    "<b>" +
+    name +
+    "</b>\n" +
+    (rows
+      .map(
+        (t) =>
+          "№" +
+          t.place +
+          " · " +
+          (/^[a-z0-9_]+$/i.test(t.username)
+            ? "@" + t.username
+            : "Без логина · ID " + t.uid),
+      )
+      .join("\n") || "Пока нет");
+  const confirmed = results.filter((t) => t.state === "yes");
+  const pending = results.filter((t) => t.state === "waiting");
+  return [
+    headingText,
+    "Итоги на " +
+      new Date(Date.now() + 18000000).toISOString().slice(11, 16) +
+      " по Астане. Номера по порядку регистрации.",
+    group(
+      "Бесплатные лоты",
+      confirmed.filter((t) => t.active <= freeSlots),
+    ),
+    group(
+      "Скидка 50%",
+      confirmed.filter((t) => t.active > freeSlots),
+    ),
+    ...(pending.length
+      ? [
+          group("Ещё не подтвердили", pending),
+          "Очередь может измениться. Обновить список — /winners.",
+        ]
+      : []),
+  ].join("\n\n");
+}
+async function reportTick(env: Env) {
+  const token = env.TELEGRAM_BOT_TOKEN,
+    db = env.DB,
+    now = Date.now();
+  if (!token || now >= raceStart) return;
+  const job = await db
+    .prepare(
+      `SELECT w.*,o.uid FROM winner_report w JOIN draw_organizers o ON o.username=w.recipient JOIN giveaways g ON g.code=w.code
+ WHERE w.code='main' AND w.sent_at IS NULL AND w.retry_at<=? AND g.published=1 AND g.ends<=w.due`,
+    )
+    .bind(now)
+    .first<{
+      recipient: string;
+      uid: number | null;
+      candidate: number | null;
+      due: number;
+    }>();
+  if (!job) return;
+  if (!job.uid && job.candidate) {
+    const response = await fetch(
+      "https://api.telegram.org/bot" + token + "/getChat",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: job.candidate }),
+        signal: AbortSignal.timeout(5000),
+      },
+    ).catch(() => null);
+    const chat = response?.ok
+      ? (
+          await response.json<{
+            result?: { id: number; type: string; username?: string };
+          }>()
+        ).result
+      : null;
+    if (
+      chat?.type === "private" &&
+      chat.id === job.candidate &&
+      chat.username?.toLowerCase() === job.recipient.toLowerCase()
+    ) {
+      await db
+        .prepare(
+          "UPDATE OR IGNORE draw_organizers SET uid=? WHERE username=? AND uid IS NULL",
+        )
+        .bind(chat.id, job.recipient)
+        .run();
+    }
+    await db
+      .prepare("UPDATE winner_report SET candidate=NULL WHERE code='main'")
+      .run();
+    return;
+  }
+  if (!job.uid || now < job.due) return;
+  const claim = await db
+    .prepare(
+      "UPDATE winner_report SET retry_at=? WHERE code='main' AND sent_at IS NULL AND retry_at<=? RETURNING code",
+    )
+    .bind(now + 120000, now)
+    .first();
+  if (!claim) return;
+  const sent = await deliver(
+    env,
+    job.uid,
+    {
+      ...format,
+      text: await winnerText(db),
+      reply_markup: resultsButton(site + "/results"),
+    },
+    false,
+  );
+  if (sent)
+    await db
+      .prepare("UPDATE winner_report SET sent_at=? WHERE code='main'")
+      .bind(now)
+      .run();
+}
+
 export async function tick(env: Env) {
   await env.DB.prepare("DELETE FROM giveaways WHERE expires<=?")
     .bind(Date.now())
     .run();
-  await Promise.all([refresh(env, "main"), broadcast(env)]);
+  await Promise.all([
+    refresh(env, "main").then(() => reportTick(env)),
+    broadcast(env),
+  ]);
 }
 type Update = {
   message?: {
@@ -381,6 +512,34 @@ export async function telegram(request: Request, env: Env) {
       reply_markup,
       ...format,
     });
+  if (cmd === "/winners" || cmd === "/start winners") {
+    const owner = await db
+      .prepare(
+        "SELECT o.username,o.uid FROM draw_organizers o JOIN winner_report w ON o.username=w.recipient WHERE w.code='main'",
+      )
+      .first<{ username: string; uid: number | null }>();
+    if (
+      owner &&
+      !owner.uid &&
+      owner.username.toLowerCase() === m.from.username?.toLowerCase()
+    ) {
+      const bound = await db
+        .prepare(
+          "UPDATE OR IGNORE draw_organizers SET uid=? WHERE username=? AND uid IS NULL RETURNING uid",
+        )
+        .bind(uid, owner.username)
+        .first();
+      if (bound) owner.uid = uid;
+    }
+    if (owner?.uid !== uid)
+      return reply("Команда доступна только получателю отчёта.");
+    const main = await round(db, "main");
+    if (main && phase(main) === "closed")
+      return reply(await winnerText(db), resultsButton(site + "/results"));
+    return reply(
+      "Личный отчёт подключён. Пришлю список победительниц " + reportTime + ".",
+    );
+  }
   const key = cmd.match(/^\/start t([a-f0-9]{32})$/)?.[1];
   const existing = await db
     .prepare(
