@@ -1,10 +1,14 @@
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import { useState, useRef, type FormEvent } from "react";
 import { api } from "./shared";
 import { races } from "./races";
-type PublicRider = { bib: number; nickname: string; races: string };
-export type Rider = PublicRider & { id: number };
+export type Rider = {
+  id: number;
+  bib: number;
+  nickname: string;
+  races: string;
+};
 const label = (s: string) => s.replace("Трекстенд", "Трек-стенд");
-function useRoster<T extends PublicRider>(list: T[]) {
+function useRoster(list: Rider[]) {
   const [query, find] = useState("");
   const [race, filter] = useState("");
 
@@ -42,62 +46,6 @@ function useRoster<T extends PublicRider>(list: T[]) {
       </div>
     ),
   };
-}
-export function Participants() {
-  const [list, set] = useState<PublicRider[]>();
-  const [error, fail] = useState(false);
-  const [all, expand] = useState(false);
-  function load() {
-    api<PublicRider[]>("participants")
-      .then((data) => {
-        set(data);
-        fail(false);
-      })
-      .catch(() => fail(true));
-  }
-  useEffect(() => {
-    load();
-    const id = setInterval(() => {
-      if (!document.hidden) load();
-    }, 60000);
-    return () => clearInterval(id);
-  }, []);
-  const { rows, controls } = useRoster(list || []);
-  return (
-    <section id="participants" className="wide">
-      <h2>Участники {list && <span> / {list.length}</span>}</h2>
-      {error && (
-        <p role="alert">
-          Не удалось обновить список.{" "}
-          <button className="link" onClick={load}>
-            Повторить
-          </button>
-        </p>
-      )}
-      {!list ? (
-        !error && <p>Загрузка…</p>
-      ) : !list.length ? (
-        <p>Здесь появятся стартовые номера, имена и дисциплины участников.</p>
-      ) : (
-        <>
-          {controls}
-          {!rows.length && <p>Совпадений нет.</p>}
-          {rows.slice(0, all ? undefined : 10).map((r) => (
-            <div className="runner" key={r.bib}>
-              <strong>№{r.bib}</strong>
-              <b>{r.nickname}</b>
-              <div>{label(r.races)}</div>
-            </div>
-          ))}
-          {rows.length > 10 && (
-            <button className="link" onClick={() => expand(!all)}>
-              {all ? "Свернуть" : "Показать всех (" + rows.length + ")"}
-            </button>
-          )}
-        </>
-      )}
-    </section>
-  );
 }
 export function RosterEditor({
   riders,
@@ -193,9 +141,7 @@ export function RosterEditor({
         {notice && <p role="status">{notice}</p>}
       </div>
       <div className="panel">
-        <a href="/#participants" target="_blank" rel="noopener">
-          На сайте · {riders.length} ↗
-        </a>
+        <h2>Участники · {riders.length}</h2>
         {riders.length ? (
           controls
         ) : (

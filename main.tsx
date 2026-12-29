@@ -6,7 +6,6 @@ import {
   organizer as tg,
 } from "./raceInfo";
 import { Sponsors } from "./Sponsors";
-import { Participants } from "./Roster";
 import { Admin } from "./Admin";
 import {
   api,
@@ -20,7 +19,6 @@ import { useState, useEffect, type FormEvent } from "react";
 import "./style.css";
 import { races, fee, total } from "./races";
 
-import { Chainring } from "./Chainring";
 function Countdown() {
   const [now, setNow] = useState(Date.now);
   const interval = now < raceStart ? 1000 : now < dayEnd ? 60000 : 0;
@@ -124,18 +122,34 @@ function Home() {
   return (
     <>
       <header className="raceHeader">
-        <b className="wordmark">FIXIECRIT 2027</b>
+        <a className="wordmark" href="/">
+          FIXIECRIT <em>2027</em>
+        </a>
+        <a className="drawShortcut" href="/draw">
+          Розыгрыш ↗
+        </a>
         <nav>
           <a href="#rules">Регламент</a>
           <a href="#join">Участие</a>
-          <a href="#participants">Участники</a>
+          <a className="drawNav" href="/draw">
+            Розыгрыш
+          </a>
           <a href="#sponsors">Спонсоры</a>
         </nav>
       </header>
       <section className="hero">
+        <a
+          className="cover"
+          href="/poster.webp"
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Открыть афишу FIXIECRIT"
+        >
+          <img src="/poster.webp" alt="FIXIECRIT" fetchPriority="high" />
+        </a>
         <article>
           <h1>
-            Критериум <em>в Астане</em>
+            Критериум <em>Астана</em>
           </h1>
           <h2>10 января 2027 года, 12:00</h2>
           <p>
@@ -159,10 +173,9 @@ function Home() {
             </a>
           </div>
         </article>
-        <Chainring />
       </section>
       <aside>
-        Призовой фонд <strong>свыше 500 000 ₸</strong>
+        Общий призовой фонд <strong>1 500 000 ₸</strong>
       </aside>
       <main className="event">
         <section id="rules">
@@ -284,7 +297,30 @@ function Home() {
             </>
           )}
         </section>
-        <Participants />
+        <section className="wide audience">
+          <div>
+            <h2>
+              Зрителям <em>вход свободный</em>
+            </h2>
+            <p>
+              Приходи поддержать гонщиков. Среди зрителей разыграем призы в день
+              гонки.
+            </p>
+            <a href="/spectators.webp" target="_blank" rel="noreferrer">
+              Афиша для зрителей ↗
+            </a>
+          </div>
+          <div>
+            <h2>
+              Розыгрыш <em>слотов</em>
+            </h2>
+            <p>
+              Первые пять участников стартуют бесплатно, следующие пять получат
+              скидку 50%.
+            </p>
+            <a href="/draw">Условия и результаты →</a>
+          </div>
+        </section>
         <Sponsors />
       </main>
       <footer className="raceFooter">

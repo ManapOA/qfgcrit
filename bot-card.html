@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><title>FIXIECRIT · Карточка розыгрыша</title>
+  <style>
+    @font-face {
+      font-family: Unbounded;
+      src: url("node_modules/@fontsource/unbounded/files/unbounded-cyrillic-900-normal.woff2");
+      font-weight: 900;
+    }
+    body {
+      margin: 0;
+      background: #101010;
+    }
+    main {
+      position: relative;
+      width: 100vmin;
+      aspect-ratio: 1;
+      isolation: isolate;
+      margin: auto;
+      background:
+        linear-gradient(#0e0b0dc9, #0e0b0d30 26%, #0e0b0ded 50%, #101010 56%),
+        url(public/poster.webp) center -36vmin/123% auto no-repeat;
+    }
+    header {
+      position: absolute;
+      top: 10%;
+      left: 15%;
+      width: 70%;
+      height: 24%;
+      background: url(public/poster.webp) top center/100% auto;
+      mask-image:
+        linear-gradient(transparent, black 10% 87%, transparent),
+        linear-gradient(90deg, transparent, black 5% 95%, transparent);
+      mask-composite: intersect;
+    }
+    h1 {
+      position: absolute;
+      top: 34%;
+      width: 100%;
+      text-align: center;
+      color: #ff2335;
+      font:
+        900 10.6vmin/1.25 Unbounded,
+        sans-serif;
+      margin: 0;
+      letter-spacing: -0.045em;
+      text-shadow: 0 0.5vmin 1vmin #000;
+    }
+    footer {
+      position: absolute;
+      top: 50%;
+      width: 74%;
+      left: 13%;
+      border-top: 0.25vmin solid #ae1525;
+      padding-top: 1vmin;
+    }
+    div {
+      width: 55vmin;
+      height: 10vmin;
+      margin: auto;
+      background: url(public/poster.webp) -5vmin -111vmin/110vmin auto no-repeat;
+      mask-image: linear-gradient(
+        90deg,
+        transparent,
+        black 2% 98%,
+        transparent
+      );
+    }
+    div:nth-child(2) {
+      background-position: -58vmin -111vmin;
+      width: 48vmin;
+    }
+    div:nth-child(3) {
+      background-position: -5vmin -121vmin;
+      width: 55vmin;
+    }
+    div:nth-child(4) {
+      background-position: -59vmin -121vmin;
+      width: 46vmin;
+    }
+  </style>
+  <main>
+    <header aria-label="FIXIECRIT"></header>
+    <h1>РОЗЫГРЫШ</h1>
+    <footer aria-label="Спонсоры">
+      <div></div>
+      <div></div>
+      <div></div>
+      <div></div>
+    </footer>
+  </main>
+</html>

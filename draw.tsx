@@ -1,592 +1,381 @@
-import { Chainring } from "./Chainring";
 import { api } from "./shared";
 import { Login } from "./Login";
 import { createRoot } from "react-dom/client";
-import { useState, useRef, useEffect, type FormEvent } from "react";
-import "./draw.css";
+import { useState, useEffect, type FormEvent } from "react";
 import { raceMap, raceRules } from "./raceInfo";
-
-type Row = { username: string; place: number | null };
-const phases = {
-  draft: "До анонса",
+import "./draw.css";
+const admin = location.pathname.startsWith("/admin/");
+const results = location.pathname.includes("/results");
+const test = /^#[a-f0-9]{32}$/.test(location.hash)
+  ? location.hash.slice(1)
+  : "";
+const suffix = test ? "#" + test : "";
+const status = {
+  draft: "Ждём анонса",
   scheduled: "Скоро старт",
   open: "Приём открыт",
-  closed: "Приём закрыт",
-  drawing: "Приём закрыт",
+  closed: "Приём завершён",
 };
-type Stats = {
-  total: number;
-  drawn: number;
-  starts: string;
-  ends: string;
+const answers = {
+  waiting: "Ждём ответа",
+  yes: "Участие подтверждено",
+  no: "Отказ",
+  expired: "Время истекло",
+};
+type Info = {
+  phase: keyof typeof status;
+  starts: number;
+  ends: number;
+  revision: number;
   stream: string;
-  phase: keyof typeof phases;
+  rows?: {
+    place: number;
+    username: string;
+    joined: number;
+    uid?: number;
+    prize: string;
+    state: keyof typeof answers;
+    deadline: number | null;
+    answered: number | null;
+  }[];
 };
-type Info = Stats & { revision: number; announced: number };
-type Dashboard = { info: Info; rows: Row[] };
-const day = (s: string) =>
-  new Date(s).toLocaleDateString("ru-RU", {
+const local = (n: number) => new Date(n + 18000000).toISOString().slice(0, 16);
+const date = (n: number) =>
+  new Date(n).toLocaleString("ru-RU", {
+    timeZone: "Asia/Almaty",
     day: "numeric",
     month: "long",
-    year: "numeric",
-    timeZone: "UTC",
+    hour: "2-digit",
+    minute: "2-digit",
   });
-function period(s: Stats) {
-  return new Intl.DateTimeFormat("ru-RU", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  })
-    .formatRange(new Date(s.starts), new Date(s.ends))
-    .replace(/\sг\.$/, "");
-}
-const message = (e: unknown) =>
-  e instanceof Error ? e.message : "Ошибка соединения";
-function Join() {
-  const [stats, setStats] = useState<Stats>();
-  const [joined, setJoined] = useState(() => {
-    try {
-      return localStorage.getItem("fixiecrit-2027-draw") || "";
-    } catch {
-      return "";
-    }
-  });
-  const [offline, network] = useState(false);
-  const [error, fail] = useState("");
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    const refresh = () =>
-      api<Stats>("draw")
-        .then((s) => {
-          setStats(s);
-          network(false);
-        })
-        .catch(() => network(true));
-    void refresh();
-    const id = setInterval(refresh, 10000);
-    return () => clearInterval(id);
-  }, []);
-  async function join(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setBusy(true);
-    fail("");
-    try {
-      const result = await api<Row>(
-        "draw/join",
-        Object.fromEntries(new FormData(e.currentTarget)),
-      );
-      setJoined(result.username);
-      try {
-        localStorage.setItem("fixiecrit-2027-draw", result.username);
-      } catch {}
-      void api<Stats>("draw")
-        .then(setStats)
-        .catch(() => network(true));
-    } catch (e) {
-      fail(message(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <main className="giveaway">
-      <div className="intro">
-        <Chainring />
-        <h1>
-          Розыгрыш <em>5 слотов</em>
-        </h1>
-        <p>Выиграй бесплатный старт на критериуме.</p>
-      </div>
-      <section className="entry" aria-label="Участие в розыгрыше">
-        {!stats && !offline && <p>Загрузка…</p>}
-        {stats && (
-          <>
-            {stats.phase === "draft" || stats.phase === "scheduled" ? (
-              <>
-                <h2>
-                  {stats.phase === "draft"
-                    ? "Заявки пока не принимаем"
-                    : "Приём заявок с " + day(stats.starts)}
-                </h2>
-                <p>
-                  {stats.phase === "draft"
-                    ? "Планируем принимать заявки " +
-                      period(stats) +
-                      ". Форма появится здесь после анонса."
-                    : "Форма откроется в 00:00 по времени Астаны."}
-                </p>
-              </>
-            ) : stats.drawn ? (
-              <>
-                <h2>
-                  {stats.drawn === 5 ? "Розыгрыш завершён" : "Розыгрыш идёт"}
-                </h2>
-                <p>Выбрано победителей: {stats.drawn} из 5.</p>
-              </>
-            ) : stats.phase === "closed" ? (
-              <h2>Приём заявок завершён</h2>
-            ) : joined ? (
-              <div role="status">
-                <h2>Ты в списке, @{joined}!</h2>
-                <p>Проверь, что тебе можно написать в Telegram.</p>
-              </div>
-            ) : (
-              <form onSubmit={join}>
-                <label htmlFor="username">Логин в Telegram</label>
-                <div className="entryRow">
-                  <input
-                    id="username"
-                    name="username"
-                    required
-                    placeholder="@username"
-                    maxLength={33}
-                    autoCapitalize="none"
-                    spellCheck={false}
-                  />
-                  <button disabled={busy || offline}>
-                    {busy ? "Отправляем…" : "Участвовать"}
-                  </button>
-                </div>
-                <p>Один логин — один шанс. Аккаунт должен быть открытым.</p>
-              </form>
-            )}
-            {stats.phase === "open" && (
-              <p className="deadline">
-                До 23:59 {day(stats.ends)} по Астане или до первого вращения
-                барабана. В списке: {stats.total}.
-              </p>
-            )}
-            {stats.stream ? (
-              <a
-                className="broadcast"
-                href={stats.stream}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                Смотреть трансляцию
-              </a>
-            ) : (
-              stats.phase !== "draft" &&
-              stats.drawn !== 5 && <p>Ссылка на эфир появится здесь.</p>
-            )}
-          </>
-        )}
-        {offline && (
-          <p role="alert">Проверь соединение. Не удалось обновить данные.</p>
-        )}
-        {error && <p role="alert">{error}</p>}
+const clock = (n: number) => new Date(n + 18000000).toISOString().slice(11, 23);
+function Log({ info }: { info: Info }) {
+  const [query, filter] = useState("");
+  if (!info.rows)
+    return (
+      <section>
+        <h2>Результаты ещё не опубликованы</h2>
+        <p>Очередь появится после закрытия приёма заявок.</p>
       </section>
-      <div className="guide">
-        <details>
-          <summary>Как проходит розыгрыш?</summary>
-          <p>
-            Введи свой @username в Telegram и нажми «Участвовать». Оставь
-            аккаунт открытым для сообщений.
-          </p>
-          {stats && (
-            <p>
-              {stats.phase === "draft"
-                ? "Планируемый период приёма заявок"
-                : "Период приёма заявок"}{" "}
-              — {period(stats)}. Первое вращение барабана закрывает приём.
-            </p>
-          )}
-          <p>
-            В прямом эфире выберем пять победителей. Твой логин будет виден на
-            барабане. Выиграть можно только один раз.{" "}
-            {stats?.stream ? "" : "Ссылку на эфир опубликуем на этой странице."}
-          </p>
-          <p>
-            Если выиграешь, организатор свяжется с тобой в Telegram по
-            указанному логину.
-          </p>
-        </details>
-        <details id="race">
-          <summary>О гонке и локации</summary>
-          <p>
-            10 января 2027 года в 12:00 по Астане. Крытый паркинг на территории
-            Назарбаев Университета.
-          </p>
-          <p>
-            Кольцевая гонка на велосипедах с фиксированной передачей. Мужской и
-            женский зачёты.
-          </p>
-          <a href={raceMap} target="_blank" rel="noopener noreferrer">
-            Открыть в 2ГИС
-          </a>
-        </details>
-        <details>
-          <summary>Регламент гонки</summary>
-          <ol>
-            {raceRules.map((rule) => (
-              <li key={rule}>{rule}</li>
-            ))}
-          </ol>
-        </details>
+    );
+  return (
+    <section>
+      <div className="line">
+        <h2>Очередь · {info.rows.length}</h2>
+        <input
+          aria-label="Поиск по номеру"
+          placeholder="Номер заявки"
+          inputMode="numeric"
+          value={query}
+          onChange={(e) => filter(e.target.value)}
+        />
       </div>
-    </main>
+      <p>Время Астаны · Порядок регистрации сохраняется при отказах.</p>
+      {info.rows
+        .filter((t) => !query || String(t.place) === query)
+        .map((t) => (
+          <div className="ticket" key={t.place}>
+            <b>#{t.place}</b>
+            <div>
+              {t.username === "Без логина" ? "Без логина" : "@" + t.username}
+              {admin && <small>ID {t.uid}</small>}
+            </div>
+            <time>
+              {local(t.joined).slice(5, 10).split("-").reverse().join(".")} ·{" "}
+              {clock(t.joined)}
+            </time>
+            <strong>
+              {t.prize}
+              {(t.prize === "Бесплатно" && t.place > 5) ||
+              (t.prize === "−50%" && t.place > 10)
+                ? " ↑"
+                : ""}
+            </strong>
+            <div>
+              {t.state === "waiting" && !t.deadline
+                ? info.phase === "closed"
+                  ? "В очереди"
+                  : "Принято"
+                : answers[t.state]}
+              {t.state === "waiting" && t.deadline && (
+                <small>до {clock(t.deadline).slice(0, 8)}</small>
+              )}
+              {admin && t.answered && <small>{date(t.answered)}</small>}
+            </div>
+          </div>
+        ))}
+      {!info.rows.length && <p>Заявок пока нет.</p>}
+    </section>
   );
 }
-function Announcement({
-  info,
-  refresh,
-}: {
-  info: Info;
-  refresh: () => Promise<void>;
-}) {
-  const [notice, notify] = useState("");
-  const [saving, save] = useState(false);
-  async function publish(e: FormEvent<HTMLFormElement>) {
+function Settings({ info, reload }: { info: Info; reload: () => void }) {
+  const [note, set] = useState(""),
+    [link, show] = useState("");
+  const locked = ["open", "closed"].includes(info.phase);
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const announced = Number(form.get("announced"));
+    const f = new FormData(e.currentTarget);
+    const stamp = (k: string) => Date.parse(f.get(k) + ":00+05:00");
+    const published = Number(f.has("visible"));
     if (
-      announced !== info.announced &&
-      !confirm(
-        announced
-          ? "Опубликовать анонс? В выбранные даты приём откроется автоматически."
-          : "Приостановить приём и скрыть ссылку? Заявки сохранятся.",
-      )
+      published &&
+      info.phase === "draft" &&
+      !confirm("Опубликовать период приёма для всех участников?")
     )
       return;
-    save(true);
-    notify("");
     try {
       await api("admin/draw/settings", {
-        starts: form.get("starts") || info.starts,
-        ends: form.get("ends") || info.ends,
-        stream: form.get("stream"),
-        announced,
+        starts: stamp("starts"),
+        ends: stamp("ends"),
+        published,
         revision: info.revision,
+        stream: f.get("stream"),
       });
-      await refresh();
-      notify("Настройки сохранены");
+      set("Сохранено");
+      reload();
     } catch (e) {
-      notify(message(e));
-    } finally {
-      save(false);
+      set((e as Error).message);
     }
   }
   return (
-    <details className="announcement">
-      <summary>Анонс, даты и трансляция</summary>
-      <form onSubmit={publish} key={info.revision}>
-        <div className="dates">
+    <section>
+      <h2>Период приёма</h2>
+      <form onSubmit={submit} key={info.revision}>
+        <div className="pair">
           <label>
-            Начало · 00:00
+            Начало · Астана
             <input
               name="starts"
-              type="date"
+              type="datetime-local"
               required
-              disabled={!!info.announced}
-              defaultValue={info.starts}
+              readOnly={locked}
+              defaultValue={local(info.starts)}
             />
           </label>
           <label>
-            Окончание · 23:59
+            Закрытие и публикация
             <input
               name="ends"
-              type="date"
               required
-              disabled={!!info.announced}
-              defaultValue={info.ends}
+              type="datetime-local"
+              readOnly={locked}
+              defaultValue={local(info.ends)}
             />
           </label>
         </div>
-        <p>
-          Время Астаны.{" "}
-          {info.drawn
-            ? "После начала розыгрыша можно изменить только ссылку на эфир."
-            : info.announced
-              ? "Чтобы изменить даты, сначала снимите анонс."
-              : "До публикации анонса участие заблокировано."}
-        </p>
         <label>
-          Ссылка на трансляцию (можно добавить позже)
+          Ссылка на эфир
           <input
             type="url"
             name="stream"
-            placeholder="https://"
             defaultValue={info.stream}
-            maxLength={1500}
+            placeholder="https://"
           />
         </label>
-        {!info.drawn && (
-          <label className="publish">
-            <input
-              type="checkbox"
-              name="announced"
-              value="1"
-              defaultChecked={!!info.announced}
-            />{" "}
-            Опубликовать анонс и принимать заявки в указанные даты
-          </label>
-        )}
-        {info.drawn > 0 && <input type="hidden" name="announced" value="1" />}
-        <button disabled={saving}>
-          {saving ? "Сохраняем…" : "Сохранить настройки"}
-        </button>
+        <label>
+          <input
+            type="checkbox"
+            disabled={locked}
+            name="visible"
+            defaultChecked={info.phase !== "draft"}
+          />
+          {locked && <input type="hidden" name="visible" />}Опубликовать
+          розыгрыш
+        </label>
+        <button>Сохранить</button> {note}
       </form>
-      {notice && <p role="status">{notice}</p>}
-    </details>
-  );
-}
-function Drum({ pool, target }: { pool: Row[]; target?: Row }) {
-  const n = pool.length || 1,
-    step = 360 / n;
-  const index = pool.findIndex((r) => r.username === target?.username);
-  const angle = index < 0 ? 0 : 1800 - index * step;
-  return (
-    <div className="drum">
-      <svg
-        viewBox="-200 -200 400 400"
-        style={{
-          transform: "rotate(" + angle + "deg)",
-          transition: target
-            ? "transform 4s cubic-bezier(.12,.62,.12,1)"
-            : "none",
+      <button
+        className="link"
+        onClick={async () => {
+          try {
+            show(await api<string>("admin/draw/test", {}));
+          } catch (e) {
+            set((e as Error).message);
+          }
         }}
-        aria-hidden="true"
       >
-        <circle r="196" fill="var(--edge)" />
-        {pool.map((r, i) => {
-          const a = (step * Math.PI) / 360,
-            x = 191 * Math.sin(a),
-            y = -191 * Math.cos(a);
-          return (
-            <g key={r.username} transform={"rotate(" + i * step + ")"}>
-              {n > 1 && (
-                <path
-                  d={`M0 0 L${-x} ${y} A191 191 0 0 1 ${x} ${y} Z`}
-                  fill={i % 2 ? "var(--soft)" : "var(--field)"}
-                  stroke="var(--edge)"
-                  strokeWidth=".7"
-                />
-              )}
-              {(n <= 60 || i % Math.ceil(n / 40) === 0) && (
-                <text
-                  transform="rotate(-90)"
-                  x="181"
-                  y="0"
-                  dominantBaseline="middle"
-                  textAnchor="end"
-                  fontSize={Math.min(
-                    15,
-                    720 / Math.min(n, 60),
-                    223 / (r.username.length + 1),
-                  )}
-                  fill={i % 2 ? "var(--ink)" : "var(--accent)"}
-                >
-                  @{r.username}
-                </text>
-              )}
-            </g>
-          );
-        })}
-        <circle r="192" fill="none" stroke="var(--accent)" strokeWidth="4" />
-      </svg>
-      <b>{pool.length}</b>
-    </div>
+        Создать закрытый тест
+      </button>
+      {link && (
+        <p>
+          <a href={"/draw#" + link}>Открыть тестовую страницу ↗</a> · 1 заявка,
+          вход в течение 30 минут. Данные удалятся через час.
+        </p>
+      )}
+    </section>
   );
 }
-function Admin() {
-  const [rows, set] = useState<Row[] | null>();
-  const [error, fail] = useState("");
-  const [info, configure] = useState<Info>();
-  function accept(data: Dashboard) {
-    set(data.rows);
-    configure(data.info);
-  }
-  const [target, spin] = useState<Row>();
-  const [busy, lock] = useState(false);
-  const version = useRef(0);
+function Page() {
+  const [info, update] = useState<Info>(),
+    [error, fail] = useState(""),
+    [login, auth] = useState(false);
   async function load() {
-    const v = ++version.current;
     try {
-      const data = await api<Dashboard>("admin/draw");
-      if (v === version.current) accept(data);
-    } catch (e) {
-      if (v !== version.current) return;
-      if (e instanceof Error && "status" in e && e.status === 401) set(null);
-      else fail(message(e));
-    }
-  }
-  useEffect(() => {
-    void load();
-  }, []);
-  const active = !!rows && !busy && rows.filter((r) => r.place).length < 5;
-  useEffect(() => {
-    if (!active) return;
-    const id = setInterval(load, 4000);
-    return () => clearInterval(id);
-  }, [active]);
-  const winners = (rows || []).filter((r) => r.place);
-  const pool = (rows || []).filter((r) => !r.place);
-  async function action(path: string, data: unknown) {
-    if (busy) return;
-    ++version.current;
-    lock(true);
-    fail("");
-    try {
-      const result = await api<Row>(
-        path === "logout" ? "admin/action" : "admin/draw/spin",
-        data,
+      update(
+        await api<Info>(
+          admin ? "admin/draw" : "draw" + (test ? "?test=" + test : ""),
+        ),
       );
-      if (path === "spin") {
-        spin(result);
-        await new Promise((resolve) =>
-          setTimeout(
-            resolve,
-            matchMedia("(prefers-reduced-motion: reduce)").matches ? 100 : 4100,
-          ),
-        );
-        set([
-          ...pool.filter((r) => r.username !== result.username),
-          ...winners,
-          result,
-        ]);
-        spin(undefined);
-      } else set(null);
+      fail("");
     } catch (e) {
-      fail(message(e));
-      await load();
-    } finally {
-      lock(false);
+      if (admin && (e as { status?: number }).status === 401) {
+        auth(true);
+        update(undefined);
+      } else fail((e as Error).message);
     }
   }
-  const last = winners.at(-1);
-  return (
-    <main>
-      {error && <p role="alert">{error}</p>}
-      {rows === undefined ? (
-        error ? (
-          <button onClick={() => location.reload()}>Повторить</button>
-        ) : (
-          <p>Загрузка…</p>
-        )
-      ) : rows === null ? (
-        <Login<Dashboard>
+  useEffect(() => {
+    if (login) return;
+    void load();
+    const id = setInterval(load, 10000);
+    return () => clearInterval(id);
+  }, [login]);
+  useEffect(() => {
+    const at =
+      info?.phase === "scheduled"
+        ? info.starts
+        : info?.phase === "open"
+          ? info.ends
+          : null;
+    if (!at) return;
+    const delay = at - Date.now();
+    if (delay < 0 || delay > 2147483000) return;
+    const timer = setTimeout(load, delay + 50);
+    return () => clearTimeout(timer);
+  }, [info?.phase, info?.starts, info?.ends]);
+  if (login)
+    return (
+      <main>
+        <Login<Info>
           path="draw"
-          onSuccess={(rows) => {
-            fail("");
-            accept(rows);
+          onSuccess={(data) => {
+            update(data);
+            auth(false);
           }}
         />
-      ) : (
+      </main>
+    );
+  const closed = info?.phase === "closed";
+  return (
+    <main>
+      <header>
+        <a className="brand" href="/">
+          FIXIECRIT <i>2027</i>
+        </a>
+        <a
+          href={
+            admin
+              ? "/admin"
+              : results
+                ? "/draw" + suffix
+                : "/draw/results" + suffix
+          }
+        >
+          {admin ? "← В админку" : results ? "← Розыгрыш" : "Результаты ↗"}
+        </a>
+      </header>
+      {test && <aside>Закрытый тест · данные удалятся автоматически</aside>}
+      {error && <p role="alert">{error}</p>}
+      {!info && !error && <p>Загрузка…</p>}
+      {info && !(test && error) && (
         <>
-          <div className="bar">
-            <a className="back" href="/admin">
-              ← Панель
-            </a>
-            <small>
-              {last ? "Приём закрыт" : info && phases[info.phase]} · Всего{" "}
-              {rows.length}
-            </small>
-            <button
-              className="link"
-              disabled={busy}
-              onClick={() => action("logout", { action: "logout" })}
-            >
-              Выйти
-            </button>
-          </div>
-          {info && (
-            <Announcement
-              info={{ ...info, drawn: winners.length }}
-              refresh={load}
-            />
-          )}
-          <div className="stage">
-            <article>
-              <Drum pool={pool} target={target} />
-              <h2 aria-live="polite">
-                {busy
-                  ? "Выбираем…"
-                  : last
-                    ? "@" + last.username
-                    : "Кому достанется слот?"}
-              </h2>
-              <button
-                disabled={
-                  busy ||
-                  rows.length < 5 ||
-                  winners.length === 5 ||
-                  !info?.announced ||
-                  info.phase === "scheduled"
-                }
-                onClick={() => {
-                  if (
-                    last ||
-                    confirm(
-                      "Закрыть приём заявок и выбрать первого победителя?",
-                    )
-                  )
-                    void action("spin", {
-                      place: winners.length + 1,
-                      total: rows.length,
-                    });
-                }}
-              >
-                {winners.length === 5
-                  ? "Розыгрыш завершён"
-                  : busy
-                    ? "Барабан крутится…"
-                    : "Крутить барабан"}
-              </button>
-              {!last && (
-                <p>
-                  {rows.length < 5 ? "Нужно минимум 5 участников. " : ""}Первое
-                  вращение закроет приём заявок.
-                </p>
+          <article className="drawCover">
+            <small>АСТАНА　 /　 10 ЯНВАРЯ 2027</small>
+            <h1>
+              {admin ? (
+                "Управление"
+              ) : results ? (
+                "Результаты"
+              ) : (
+                <>
+                  Розыгрыш
+                  <br />
+                  <em>слотов</em>
+                </>
               )}
-            </article>
-            <section className="card">
-              <small>{winners.length} из 5 слотов</small>
-              <h2>Победители</h2>
-
-              {Array.from({ length: 5 }, (_, i) => (
-                <div className="slot" key={i}>
-                  <small>0{i + 1}</small>
-                  {winners[i] ? "@" + winners[i].username : "—"}
-                </div>
-              ))}
+            </h1>
+          </article>
+          <div className="pair awards">
+            <div>
+              <b>01–05</b>Бесплатный старт
+            </div>
+            <div>
+              <b>06–10</b>Скидка 50%
+            </div>
+          </div>
+          <section className="action">
+            <div>
+              <h2>{status[info.phase]}</h2>
+              <p>
+                {info.phase === "draft"
+                  ? "Даты приёма объявим здесь."
+                  : date(info.starts) + " — " + date(info.ends) + " · Астана"}
+              </p>
+            </div>
+            {!admin && !error && info.phase === "open" && (
+              <a
+                className="btn"
+                href={
+                  "https://t.me/qfgcritbot?start=" +
+                  (test ? "t" + test : "join")
+                }
+              >
+                Участвовать
+              </a>
+            )}
+            {!admin && closed && (
+              <a className="btn" href="https://t.me/qfgcritbot?start=status">
+                Проверить результат
+              </a>
+            )}
+            {!admin && closed && !results && (
+              <a href={"/draw/results" + suffix}>Смотреть результаты →</a>
+            )}
+            {info.stream && (
+              <a href={info.stream} rel="noreferrer" target="_blank">
+                Смотреть эфир ↗
+              </a>
+            )}
+          </section>
+          {admin && <Settings info={info} reload={load} />}
+          {(results || admin) && <Log info={info} />}
+          {!admin && (
+            <section className="rules">
+              <h2>Как это работает</h2>
+              <p>
+                После открытия приёма запусти бота и нажми «Участвовать» в чате.
+                Одна заявка на аккаунт Telegram. Порядок определяет сервер при
+                записи заявки.
+              </p>
+              <p>
+                После закрытия бот сообщит победителям результат. Нажми «Я
+                приду» в течение 15 минут. При отказе или пропуске срока место
+                переходит следующему в очереди. Подтверждение сохраняется при
+                повышении скидки до бесплатного старта.
+              </p>
+              <p>
+                С 11-го места начинается резерв. После закрытия свой номер можно
+                проверить в боте. На сайте опубликуем время заявки и полный
+                логин Telegram.
+              </p>
               <details>
-                <summary>На барабане · {pool.length}</summary>
-                <div className="list">
-                  {pool.map((r) => (
-                    <div key={r.username}>@{r.username}</div>
+                <summary>Гонка и регламент</summary>
+                <p>
+                  10 января в 12:00 · Крытый паркинг Назарбаев Университета ·{" "}
+                  <a href={raceMap}>Карта</a>
+                </p>
+                <ol>
+                  {raceRules.map((x) => (
+                    <li key={x}>{x}</li>
                   ))}
-                </div>
+                </ol>
               </details>
             </section>
-          </div>
+          )}
         </>
       )}
     </main>
   );
 }
-
-const isAdmin = /^\/admin\/draw\/?$/.test(location.pathname);
-document.title = isAdmin
-  ? "Барабан · FIXIECRIT 2027"
-  : "FIXIECRIT 2027 — Розыгрыш 5 слотов на критериум";
-createRoot(document.getElementById("root")!).render(
-  isAdmin ? (
-    <>
-      <header>
-        <a href="/draw">FIXIECRIT 2027</a>
-        <small>Барабан розыгрыша</small>
-      </header>
-      <Admin />
-    </>
-  ) : (
-    <div className="publicDraw">
-      <header>
-        <a href="/draw">FIXIECRIT 2027</a>
-        <div>Астана, 10 января</div>
-      </header>
-      <Join />
-    </div>
-  ),
-);
+document.title = (results ? "Результаты" : "Розыгрыш") + " · FIXIECRIT 2027";
+createRoot(document.getElementById("root")!).render(<Page />);

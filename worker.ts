@@ -1,3 +1,4 @@
+import { telegram, report, round, save, tick } from "./giveaway";
 import {
   ensureOrganizers,
   passwordHash,
@@ -12,6 +13,8 @@ type Bindings = {
   DB: D1Database;
   FILES: R2Bucket;
   ADMIN_TOKEN?: string;
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_WEBHOOK_SECRET?: string;
   PHONE?: string;
   RECEIVER?: string;
 };
@@ -21,6 +24,7 @@ const app = new Hono<{
 }>().basePath("/api");
 const ready = (e: Bindings) =>
   !!(e.PHONE && e.RECEIVER && e.PHONE !== "TEST" && e.RECEIVER !== "TEST");
+app.post("/telegram", (c) => telegram(c.req.raw, c.env));
 app.use("*", async (c, next) => {
   c.header("Cache-Control", "no-store");
   if (
@@ -29,7 +33,7 @@ app.use("*", async (c, next) => {
   )
     return c.text("Недопустимый запрос", 403);
   if (
-    ["/api/login", "/api/entry", "/api/draw/join"].includes(c.req.path) &&
+    ["/api/login", "/api/entry"].includes(c.req.path) &&
     !(
       await c.env.LIMIT.limit({
         key: c.req.path + ":" + (c.req.header("CF-Connecting-IP") || "local"),
@@ -489,201 +493,36 @@ app.post("/admin/action", async (c) => {
   ]);
   return r.meta.changes ? c.json(true) : c.text("Обновите список", 409);
 });
-// Workers Builds may deploy without running D1 migrations. Only initialize the draw.
-let drawReady = false;
-for (const route of [
-  "/draw",
-  "/draw/join",
-  "/admin/draw",
-  "/admin/draw/spin",
-  "/admin/draw/settings",
-])
-  app.use(route, async (c, next) => {
-    if (!drawReady) {
-      await c.env.DB.prepare(
-        `CREATE TABLE IF NOT EXISTS draw_entries (
-  username TEXT PRIMARY KEY COLLATE NOCASE NOT NULL,
-  place INTEGER UNIQUE CHECK (place BETWEEN 1 AND 5)
-);`,
-      ).run();
-      await c.env.DB.batch([
-        c.env.DB.prepare(`CREATE TABLE IF NOT EXISTS draw_settings (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
-  announced INTEGER NOT NULL DEFAULT 0,
-  starts TEXT NOT NULL DEFAULT '2027-01-06',
-  ends TEXT NOT NULL DEFAULT '2027-01-09',
-  stream TEXT NOT NULL DEFAULT '',
-  revision INTEGER NOT NULL DEFAULT 0
-);`),
-        c.env.DB.prepare(
-          "INSERT OR IGNORE INTO draw_settings (id) VALUES (1);",
-        ),
-      ]);
-      drawReady = true;
-    }
-    await next();
-  });
-
-// Compare calendar days in Astana (UTC+5), including the entire last day.
-function astanaDay() {
-  return new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
-}
-function validDay(day: unknown): day is string {
-  return (
-    typeof day === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(day) &&
-    Number.isFinite(Date.parse(day)) &&
-    new Date(day).toISOString().slice(0, 10) === day
-  );
-}
-type Schedule = {
-  starts: string;
-  ends: string;
-  announced: number;
-  stream: string;
-  revision: number;
-};
-async function drawInfo(db: D1Database) {
-  const row = await db
-    .prepare(
-      `SELECT starts, ends, announced, stream, revision,
- (SELECT count(*) FROM draw_entries) AS total,
- (SELECT count(place) FROM draw_entries) AS drawn FROM draw_settings WHERE id=1`,
-    )
-    .first<Schedule & { total: number; drawn: number }>();
-  if (!row) throw Error("Missing draw settings");
-  const day = astanaDay();
-  const phase = row.drawn
-    ? "drawing"
-    : !row.announced
-      ? "draft"
-      : day < row.starts
-        ? "scheduled"
-        : day > row.ends
-          ? "closed"
-          : "open";
-  return { ...row, phase };
-}
 app.get("/draw", async (c) => {
-  const { total, drawn, phase, starts, ends, stream, announced } =
-    await drawInfo(c.env.DB);
-  return c.json({
-    total,
-    drawn,
-    phase,
-    starts,
-    ends,
-    stream: announced ? stream : "",
-  });
+  const r = await round(c.env.DB, c.req.query("test") || "main");
+  if (!r) return c.text("Тест завершён или ссылка недействительна.", 404);
+  return c.json(await report(c.env.DB, r));
 });
-app.post("/admin/draw/settings", async (c) => {
-  const input = await c.req.json<Schedule>().catch(() => null);
-  if (
-    !input ||
-    !validDay(input.starts) ||
-    !validDay(input.ends) ||
-    input.starts > input.ends ||
-    ![0, 1].includes(input.announced) ||
-    !Number.isInteger(input.revision)
+app.get("/admin/draw", async (c) =>
+  c.json(await report(c.env.DB, (await round(c.env.DB, "main"))!, true)),
+);
+app.post("/admin/draw/settings", async (c) =>
+  (await save(
+    c.env.DB,
+    await c.req.json<Parameters<typeof save>[1]>().catch(() => null),
+  ))
+    ? c.json(true)
+    : c.text(
+        "Проверь даты, ссылку и обнови страницу. После старта сроки зафиксированы.",
+        409,
+      ),
+);
+app.post("/admin/draw/test", async (c) => {
+  const code = crypto.randomUUID().replaceAll("-", ""),
+    now = Date.now();
+  await c.env.DB.prepare(
+    "INSERT INTO giveaways(code,starts,ends,published,expires) VALUES(?,?,?,1,?)",
   )
-    return c.text("Проверьте даты и статус анонса.", 400);
-  if (typeof input.stream !== "string" || input.stream.length > 1500)
-    return c.text("Проверьте ссылку.", 400);
-  const stream = input.stream.trim();
-  if (stream) {
-    try {
-      const url = new URL(stream);
-      if (url.protocol !== "https:" || url.username || url.password)
-        throw Error();
-    } catch {
-      return c.text("Укажите полную ссылку на эфир с https://", 400);
-    }
-  }
-  const result = await c.env.DB.prepare(
-    `UPDATE draw_settings SET announced=?,starts=?,ends=?,stream=?,revision=revision+1
- WHERE id=1 AND revision=? AND
- ((announced=0 AND NOT EXISTS(SELECT 1 FROM draw_entries WHERE place IS NOT NULL))
- OR (starts=? AND ends=? AND (announced=? OR NOT EXISTS(SELECT 1 FROM draw_entries WHERE place IS NOT NULL))))`,
-  )
-    .bind(
-      input.announced,
-      input.starts,
-      input.ends,
-      stream,
-      input.revision,
-      input.starts,
-      input.ends,
-      input.announced,
-    )
+    .bind(code, now - 1000, now + 1800000, now + 3600000)
     .run();
-  if (!result.meta.changes)
-    return c.text("Настройки изменились. Обновите страницу.", 409);
-  return c.json(true);
+  return c.json(code);
 });
-app.post("/draw/join", async (c) => {
-  const body = await c.req.json<{ username: string }>().catch(() => null);
-  const name =
-    typeof body?.username === "string"
-      ? body.username.trim().replace(/^@/, "")
-      : "";
-  if (!/^[a-zA-Z][a-zA-Z0-9_]{3,30}[a-zA-Z0-9]$/.test(name))
-    return c.text("Введите логин из 5–32 символов без ссылки на профиль.", 400);
-  const r = await c.env.DB.prepare(
-    `INSERT OR IGNORE INTO draw_entries(username)
- SELECT ? FROM draw_settings WHERE id=1 AND announced=1 AND ? BETWEEN starts AND ends AND NOT EXISTS (SELECT 1 FROM draw_entries WHERE place IS NOT NULL)`,
-  )
-    .bind(name, astanaDay())
-    .run();
-  if (!r.meta.changes) {
-    const current = await drawInfo(c.env.DB);
-    return c.text(
-      current.phase === "open"
-        ? "Этот логин уже участвует."
-        : "Приём заявок закрыт.",
-      409,
-    );
-  }
-  return c.json({ username: name });
-});
-app.get("/admin/draw", async (c) => {
-  const info = await drawInfo(c.env.DB);
-  const rows = (
-    await c.env.DB.prepare(
-      "SELECT username,place FROM draw_entries ORDER BY place,username",
-    ).all()
-  ).results;
-  return c.json({ info, rows });
-});
-app.post("/admin/draw/spin", async (c) => {
-  const body = await c.req
-    .json<{ place: number; total: number }>()
-    .catch(() => ({ place: 0, total: 0 }));
-  const place = body?.place,
-    total = body?.total;
-  if (
-    !Number.isInteger(place) ||
-    place < 1 ||
-    place > 5 ||
-    !Number.isInteger(total) ||
-    total < 5
-  )
-    return c.text(
-      "Для розыгрыша нужны минимум 5 участников и свободное место.",
-      400,
-    );
-  // Check the displayed round and pool size in the same statement as the draw.
-  const winner = await c.env.DB.prepare(
-    `UPDATE draw_entries SET place=?
- WHERE username=(SELECT username FROM draw_entries WHERE place IS NULL ORDER BY random() LIMIT 1)
- AND EXISTS(SELECT 1 FROM draw_settings WHERE id=1 AND announced=1 AND starts<=?)
- AND (SELECT count(place) FROM draw_entries)=?
- AND (SELECT count(*) FROM draw_entries)=?
- RETURNING username,place`,
-  )
-    .bind(place, astanaDay(), place - 1, total)
-    .first();
-  return winner
-    ? c.json(winner)
-    : c.text("Список изменился. Проверьте его и крутите снова.", 409);
-});
-export default app;
+export default {
+  fetch: app.fetch,
+  scheduled: (_event: ScheduledController, env: Bindings) => tick(env),
+};

@@ -1,18 +1,19 @@
 import { useRef, useState } from "react";
 const partners = [
+  ["gearzone", "GearZone", "gearzone.kz"],
   ["anyz", "ANYZ", "anyz_kz"],
-  ["wheelon", "WHEELON", "wheelon.jey"],
-  ["velolegend", "VeloLegend", "velolegend_masters"],
-  ["velokor", "Велокор", "velocoremag"],
-  ["ursula", "Ursula", "ursula_bags"],
-  ["stitch", "Stitch", "stitch_view"],
   ["qfg", "QFG", "qazaqstan_fixed_gear"],
-  ["onlyfix", "ONLYFIX", "onlyfix"],
-  ["musterskaya", "Musterskaya", "muster.track01"],
-  ["menisk", "MENISK", "menisk.design"],
   ["kustbarash", "Кустбараш", "kustbarash"],
-  ["hhx", "HHX", "hhxbrand"],
+  ["onlyfix", "ONLYFIX", "onlyfix"],
   ["gosha", "Gosha Orekhov", "goshaorekhovbags"],
+  ["menisk", "MENISK", "menisk.design"],
+  ["musterskaya", "Musterskaya", "muster.track01"],
+  ["velokor", "Велокор", "velocoremag"],
+  ["velolegend", "VeloLegend", "velolegend_masters"],
+  ["wheelon", "WHEELON", "wheelon.jey"],
+  ["stitch", "Stitch", "stitch_view"],
+  ["hhx", "HHX", "hhxbrand"],
+  ["ursula", "Ursula", "ursula_bags"],
 ];
 function profile(handle: string) {
   return (
@@ -56,6 +57,18 @@ export function Sponsors() {
           </button>
         </div>
       </div>
+      <a
+        className="sponsorWall"
+        href="/poster.webp"
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Открыть афишу со всеми спонсорами"
+      >
+        <img
+          src="/poster.webp"
+          alt="GearZone, ANYZ, QFG, Кустбараш, Onlyfix, Gosha Orekhov, Menisk, Musterskaya, Велокор, VeloLegend, Wheelon, Cadence Shop, Stitch, HHX, Ursula"
+        />
+      </a>
       <div className="strip" ref={strip}>
         {partners.map(([slug, title, user], i) => (
           <div key={slug}>

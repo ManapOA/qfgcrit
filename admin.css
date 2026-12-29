@@ -23,7 +23,7 @@
 }
 .desk .brand {
   font:
-    700 26px Oswald,
+    900 17px Unbounded,
     sans-serif;
   letter-spacing: -1px;
   color: var(--ink);
@@ -265,7 +265,7 @@
   border-top: 1px solid var(--edge);
 }
 .desk th {
-  background: #20231f;
+  background: #211b1d;
 }
 .desk td:first-child,
 .desk th:first-child {
@@ -297,13 +297,13 @@
   cursor: pointer;
 }
 .desk tbody tr:hover {
-  background: #20241e;
+  background: #281a1d;
 }
 .desk .tag {
   display: inline-block;
   white-space: nowrap;
   color: #c1c6c0;
-  background: #333632;
+  background: #382f32;
   border-radius: 20px;
   font-size: 12px;
   padding: 5px 10px;

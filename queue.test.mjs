@@ -1,0 +1,130 @@
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
+webcrypto.subtle.timingSafeEqual = timingSafeEqual;
+registerHooks({
+  resolve(s, c, next) {
+    return next(["./auth", "./raceInfo"].includes(s) ? s + ".ts" : s, c);
+  },
+});
+const { report, round, refresh, telegram, tick } =
+  await import("./giveaway.ts");
+const db = new DatabaseSync(":memory:");
+for (const file of ["0007_draw_settings", "0009_queue"])
+  db.exec(readFileSync("migrations/" + file + ".sql", "utf8"));
+const DB = {
+  prepare(sql) {
+    const stmt = db.prepare(sql);
+    return {
+      bind(...args) {
+        this.args = args;
+        return this;
+      },
+      run() {
+        return stmt.run(...this.args);
+      },
+      first(k) {
+        const v = stmt.get(...this.args);
+        return k ? v?.[k] : v;
+      },
+      all() {
+        return { results: stmt.all(...this.args) };
+      },
+    };
+  },
+  batch(items) {
+    items.forEach((i) => i.run());
+  },
+};
+let now = Date.parse("2027-01-06T12:00:00+05:00");
+Date.now = () => now;
+const env = { DB, TELEGRAM_WEBHOOK_SECRET: "local" };
+const send = async (id, text, timestamp = now) =>
+  (
+    await telegram(
+      new Request("https://test", {
+        method: "POST",
+        headers: { "X-Telegram-Bot-Api-Secret-Token": "local" },
+        body: JSON.stringify({
+          message: {
+            from: { id, username: "rider" + id },
+            chat: { type: "private", id },
+            text,
+            date: Math.floor(timestamp / 1000),
+          },
+        }),
+      }),
+      env,
+    )
+  ).json();
+const list = async () => report(DB, await round(DB, "main"));
+await send(1, "/join");
+assert.equal(db.prepare("select count(*) n from tickets").get().n, 0);
+db.exec("update giveaways set published=1");
+const start = (await round(DB, "main")).starts;
+const openNow = now;
+now = start - 1000;
+await send(21, "Участвовать");
+now = openNow;
+await send(21, "Участвовать", start - 1000);
+await send(21, "/start join");
+assert.equal(db.prepare("select count(*) n from tickets").get().n, 0);
+for (let i = 1; i <= 13; i++) await send(i, "/join");
+await send(3, "/join");
+assert.equal((await list()).rows, undefined);
+now = Date.parse("2027-01-10T00:00:01+05:00");
+const sent = [];
+global.fetch = async (_, opts) => {
+  sent.push(JSON.parse(opts.body));
+  return { ok: true };
+};
+await tick({ ...env, TELEGRAM_BOT_TOKEN: "mock" });
+assert.equal(sent.length, 10);
+let rows = (await list()).rows;
+assert.equal(rows.length, 13);
+assert.deepEqual(
+  [4, 5, 9, 10].map((i) => rows[i].prize),
+  ["Бесплатно", "−50%", "−50%", "Резерв"],
+);
+assert.equal(rows[0].uid, undefined);
+assert.equal(rows[0].username, "rider1");
+await send(6, "/confirm");
+const refusal = await send(3, "Отказаться");
+assert.match(refusal.text, /Ты отказался от участия/);
+assert.equal(
+  refusal.reply_markup.inline_keyboard[0][0].url,
+  "https://fixiecrit.fawk3sss.workers.dev/draw/results",
+);
+assert.deepEqual(await send(3, "Мой статус"), refusal);
+await refresh(env, "main");
+rows = (await list()).rows;
+assert.equal(rows[5].state, "yes");
+assert.equal(rows[5].prize, "Бесплатно");
+assert.equal(rows[10].prize, "−50%");
+now += 900001;
+await tick(env);
+rows = (await list()).rows;
+assert.equal(rows[0].state, "expired");
+assert.equal(rows[11].deadline, now + 900000);
+const key = "a".repeat(32);
+db.prepare(
+  "INSERT INTO giveaways(code,starts,ends,published,expires) VALUES(?,?,?,1,?)",
+).run(key, now - 1000, now + 10000, now + 20000);
+await send(24, "/start t" + key);
+await send(25, "/start t" + key);
+assert.equal(
+  db.prepare("select count(*) n from tickets where code=?").get(key).n,
+  1,
+);
+assert.match((await send(24, "Завершить тест")).text, /Бесплатно/);
+assert.match((await send(24, "Я приду")).text, /подтверждено/);
+await send(24, "/delete");
+assert.equal(
+  db.prepare("select count(*) n from tickets where code=?").get(key).n,
+  0,
+);
+assert.equal((await list()).rows.length, 13);
+console.log("Queue OK");

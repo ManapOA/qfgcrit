@@ -7,7 +7,14 @@ assert.equal(total([2]), 3000);
 assert.equal(total([0]), 4000);
 assert.equal(total([3]), 3000);
 const url = "http://127.0.0.1:8787/api/";
-for (const path of ["/", "/draw", "/status", "/admin", "/admin/draw"]) {
+for (const path of [
+  "/",
+  "/draw",
+  "/draw/results",
+  "/status",
+  "/admin",
+  "/admin/draw",
+]) {
   const page = await fetch(new URL(path, url));
   assert.equal(page.status, 200, path);
   assert.match(page.headers.get("content-type") ?? "", /^text\/html/, path);
@@ -31,21 +38,16 @@ assert.equal(
   403,
 );
 const stats = await (await fetch(url + "draw")).json();
-assert.deepEqual(Object.keys(stats).sort(), [
-  "drawn",
-  "ends",
-  "phase",
-  "starts",
-  "stream",
-  "total",
-]);
-assert.ok(stats.drawn >= 0 && stats.drawn <= 5);
+if (stats.phase !== "closed") {
+  assert.ok(!("rows" in stats));
+  assert.ok(!("total" in stats));
+}
 for (const [path, status] of [
-  ["admin/draw/spin", denied],
+  ["admin/draw/test", denied],
   ["admin/draw/settings", denied],
   ["admin/users", denied],
   ["admin/participants", denied],
-  ["draw/join", 400],
+  ["draw/join", 404],
 ]) {
   const r = await fetch(url + path, {
     method: "POST",

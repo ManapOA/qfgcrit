@@ -1,15 +1,16 @@
 :root {
   color-scheme: dark;
-  --paper: #141513;
-  --ink: #f2f0eb;
-  --quiet: #b6b8b1;
-  --accent: #c5d6af;
-  --edge: #383a35;
-  --field: #1e201d;
-  --panel: #1a1c19;
-  --soft: #292c27;
-  --tint: #293026;
+  --paper: #0c0b0c;
+  --ink: #f6f1e9;
+  --quiet: #c9c3c1;
+  --accent: #ff505b;
+  --edge: #403a3c;
+  --field: #1e1b1d;
+  --panel: #171517;
+  --soft: #292528;
+  --tint: #381319;
   --warning: #ffb297;
+  --headline: Unbounded, sans-serif;
   --display: Oswald, sans-serif;
   font:
     600 16px/1.5 Manrope,
@@ -196,33 +197,50 @@ input[type="file"]::file-selector-button {
   cursor: pointer;
 }
 
-.chainring {
-  position: absolute;
-  width: 58%;
-  right: -8%;
-  top: 50%;
-  translate: 0 -50%;
-  rotate: -18deg;
+body {
+  background: radial-gradient(#ffffff08 0.7px, transparent 0.9px) 0 0/4px 4px;
+}
+:root {
+  --red: #e31e32;
+}
+button,
+.btn,
+input,
+select,
+textarea {
+  border-radius: 3px;
+}
+.btn,
+form button:not(.link, .copy, [type="button"]) {
+  background: var(--red);
+  color: white;
+  font-weight: 800;
+}
+a.btn:hover {
+  color: white;
+}
+.brand,
+.wordmark,
+.raceHeader .wordmark {
+  font: 900 20px/1.1 var(--headline);
+  color: var(--ink);
+  letter-spacing: -0.06em;
+}
+.wordmark em,
+.brand i {
   color: var(--accent);
-  opacity: 0.115;
-  z-index: -1;
-  pointer-events: none;
+  font-style: normal;
 }
-@media (max-width: 760px) {
-  .chainring {
-    width: 94%;
-    right: -39%;
-    top: 38%;
-    opacity: 0.075;
-  }
+.login {
+  border-top: 3px solid var(--red);
+  padding: 28px 0;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .chainring {
-    animation: engage 4.8s cubic-bezier(0.18, 0.65, 0.25, 1);
-  }
-  @keyframes engage {
-    from {
-      rotate: -128deg;
-    }
-  }
+.login h2,
+.statusPage h1 {
+  font: 900 clamp(21px, 5vw, 32px)/1.2 var(--headline);
+  text-transform: uppercase;
+}
+::selection {
+  background: #a6091e;
+  color: #fff;
 }
