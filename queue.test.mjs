@@ -16,7 +16,12 @@ registerHooks({
 const { report, round, refresh, telegram, tick } =
   await import("./giveaway.ts");
 const db = new DatabaseSync(":memory:");
-for (const file of ["0007_draw_settings", "0009_queue", "0010_draw_alerts"])
+for (const file of [
+  "0007_draw_settings",
+  "0009_queue",
+  "0010_draw_alerts",
+  "0011_draw_organizers",
+])
   db.exec(readFileSync("migrations/" + file + ".sql", "utf8"));
 const DB = {
   prepare(sql) {
@@ -42,10 +47,10 @@ const DB = {
     items.forEach((i) => i.run());
   },
 };
-let now = Date.parse("2027-01-01T12:00:00+05:00");
+let now = Date.parse("2026-12-30T12:00:00+05:00");
 Date.now = () => now;
 const env = { DB, TELEGRAM_WEBHOOK_SECRET: "local" };
-const send = async (id, text, timestamp = now) =>
+const send = async (id, text, timestamp = now, username = "rider" + id) =>
   (
     await telegram(
       new Request("https://test", {
@@ -53,7 +58,7 @@ const send = async (id, text, timestamp = now) =>
         headers: { "X-Telegram-Bot-Api-Secret-Token": "local" },
         body: JSON.stringify({
           message: {
-            from: { id, username: "rider" + id },
+            from: { id, username },
             chat: { type: "private", id },
             text,
             date: Math.floor(timestamp / 1000),
@@ -89,6 +94,13 @@ assert.deepEqual(
   [55],
 );
 const women = "Участвовать · Женская категория";
+assert.equal(start, Date.parse("2026-12-30T00:00:00+05:00"));
+assert.equal(
+  (await round(DB, "main")).ends,
+  Date.parse("2027-01-01T00:00:00+05:00"),
+);
+db.exec("INSERT INTO draw_organizers(username) VALUES ('staff_a'),('staff_b')");
+assert.match((await send(97, "/start", now, "STAFF_A")).text, /организаторов/);
 await send(21, women);
 now = start;
 await tick(live);
@@ -99,6 +111,9 @@ for (const message of sent) {
   assert.match(message.text, /Участвовать/);
   assert.match(message.text, /Заявка принята/);
 }
+assert.match((await send(97, women, now, "renamed")).text, /организаторов/);
+assert.match((await send(98, women, now, "Staff_B")).text, /организаторов/);
+assert.match((await send(98, women, now, "")).text, /организаторов/);
 now = openNow;
 await send(21, women, start - 1000);
 assert.equal(sent[1].reply_markup.keyboard[0][0], women);
@@ -116,7 +131,7 @@ assert.match((await send(1, women)).text, /Заявка принята/);
 for (let i = 1; i <= 13; i++) await send(i, women);
 await send(3, women);
 assert.equal((await list()).rows, undefined);
-now = Date.parse("2027-01-03T00:00:00+05:00");
+now = Date.parse("2027-01-01T00:00:00+05:00");
 sent.length = 0;
 await tick(live);
 assert.equal(sent.length, 15);

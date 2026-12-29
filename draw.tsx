@@ -47,6 +47,8 @@ const date = (n: number) =>
     timeZone: "Asia/Almaty",
     day: "numeric",
     month: "long",
+    year: "numeric",
+    hourCycle: "h23",
     hour: "2-digit",
     minute: "2-digit",
   });

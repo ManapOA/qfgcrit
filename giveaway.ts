@@ -229,6 +229,7 @@ const scheduleText = (r: Round) => {
       timeZone: "Asia/Almaty",
       day: "numeric",
       month: "long",
+      year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
@@ -298,6 +299,7 @@ export async function broadcast(env: Env) {
     .prepare(
       `UPDATE draw_alerts SET retry_at=? WHERE uid IN (
  SELECT uid FROM draw_alerts WHERE last_event<>? AND retry_at<=?
+ AND NOT EXISTS(SELECT 1 FROM draw_organizers WHERE draw_organizers.uid=draw_alerts.uid)
  AND NOT EXISTS(SELECT 1 FROM tickets WHERE code='main' AND tickets.uid=draw_alerts.uid)
  ORDER BY retry_at,uid LIMIT ?) RETURNING uid`,
     )
@@ -367,6 +369,22 @@ export async function telegram(request: Request, env: Env) {
       reply_markup,
       ...format,
     });
+  const username = m.from.username || "";
+  // Match Telegram's sender metadata, never a handle typed in the chat.
+  const organizer = await db
+    .prepare(
+      "SELECT username,uid FROM draw_organizers WHERE uid=? OR username=? ORDER BY uid IS NULL LIMIT 1",
+    )
+    .bind(uid, username)
+    .first<{ username: string; uid: number | null }>();
+  if (organizer && organizer.uid === null) {
+    await db
+      .prepare(
+        "UPDATE OR IGNORE draw_organizers SET uid=? WHERE username=? AND uid IS NULL",
+      )
+      .bind(uid, organizer.username)
+      .run();
+  }
   const key = cmd.match(/^\/start t([a-f0-9]{32})$/)?.[1];
   const existing = await db
     .prepare(
@@ -407,6 +425,16 @@ export async function telegram(request: Request, env: Env) {
     return reply(
       "Уведомления отключены. Если ты подал заявку, бот всё равно сообщит твой результат.",
       status === "open" ? keyboard(false, false, true) : alertKeyboard(false),
+    );
+  }
+  if (!test && organizer) {
+    return reply(
+      headingText +
+        "\n\nТы в команде организаторов. Организаторы не участвуют в розыгрыше." +
+        (r.published ? "\n\n" + scheduleText(r) : ""),
+      status === "closed"
+        ? resultsButton(site + "/results")
+        : keyboard(false, false, false),
     );
   }
   if (status === "draft" || status === "scheduled") {
