@@ -115,10 +115,16 @@ export async function save(db: D1Database, b: Round | null) {
     .run();
   return !!res.meta.changes;
 }
+const joinLabel = "Участвовать";
+const joinHelp = (open: boolean) =>
+  (open ? "Нажми" : "Когда приём откроется, нажми") +
+  " <b>«" +
+  joinLabel +
+  "»</b> в чате с ботом.\nДождись сообщения «✅ Заявка принята» со временем регистрации.";
 const keyboard = (test: boolean, canConfirm: boolean, open: boolean) => ({
   keyboard: [
     ...(canConfirm ? [["Я приду", "Отказаться"]] : []),
-    ...(open && !test ? [["Участвовать"]] : []),
+    ...(open && !test ? [[joinLabel]] : []),
     ["Мой статус"],
     ...(test ? [...(open ? [["Завершить тест"]] : []), ["Удалить тест"]] : []),
   ],
@@ -268,12 +274,15 @@ export async function broadcast(env: Env) {
       (closing
         ? "Приём завершён. Результаты уже на сайте."
         : state === "open"
-          ? "🏁 Приём открыт! Нажми «Участвовать», чтобы подать заявку.\n\n" +
+          ? "🏁 Приём открыт!\n\n" +
+            joinHelp(true) +
+            "\n\n" +
             scheduleText(r) +
             "\n\nОтключить уведомления — /stop"
           : "📣 Объявлены даты розыгрыша!\n\n" +
             scheduleText(r) +
-            "\n\nНапомним о старте. Подписка не даёт места в очереди."),
+            "\n\nПодписка не даёт места в очереди.\n" +
+            joinHelp(false)),
     reply_markup: closing
       ? resultsButton(site + "/results")
       : state === "open"
@@ -418,7 +427,8 @@ export async function telegram(request: Request, env: Env) {
         (enabled
           ? "🔔 Уведомления включены. Напомним о старте и сообщим о завершении."
           : "Нажми «Напомнить о старте», чтобы получать уведомления.") +
-        "\n\nДля заявки нажми «Участвовать» после открытия приёма.",
+        "\n\nПодписка не даёт места в очереди.\n" +
+        joinHelp(false),
       alertKeyboard(enabled),
     );
   }
@@ -434,7 +444,11 @@ export async function telegram(request: Request, env: Env) {
       .bind(uid)
       .run();
   }
-  const join = !!key || cmd === "Участвовать" || cmd === "/join";
+  const join =
+    !!key ||
+    cmd === joinLabel ||
+    cmd.toLowerCase() === "участвую" ||
+    cmd === "/join";
   if (join && status === "open" && m.date * 1000 >= r.starts) {
     await db
       .prepare(
@@ -487,8 +501,8 @@ export async function telegram(request: Request, env: Env) {
             new Date(t.joined + 18000000).toISOString().slice(11, 23) +
             (test
               ? "\nНажми «Завершить тест», чтобы увидеть результат."
-              : "\nРезультаты придут после закрытия приёма.")
-          : "Приём открыт. Нажми «Участвовать»."),
+              : "\nПосле закрытия приёма пришлём результат. Если получишь место, нажми «Я приду» в течение 15 минут.")
+          : "Приём открыт!\n\n" + joinHelp(true)),
       keyboard(test, false, !t || test),
     );
   if (!t)

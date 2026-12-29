@@ -91,11 +91,16 @@ await tick(live);
 await tick(live);
 assert.equal(sent.length, 2);
 assert.match(sent[1].text, /Приём открыт/);
+for (const message of sent) {
+  assert.match(message.text, /Участвовать/);
+  assert.match(message.text, /Заявка принята/);
+}
 now = openNow;
 await send(21, "Участвовать", start - 1000);
 await send(21, "/start join");
 await send(1, "/start");
 assert.equal(db.prepare("select count(*) n from tickets").get().n, 0);
+assert.match((await send(1, "Участвую")).text, /Заявка принята/);
 for (let i = 1; i <= 13; i++) await send(i, "/join");
 await send(3, "/join");
 assert.equal((await list()).rows, undefined);
