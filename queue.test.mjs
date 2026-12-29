@@ -109,6 +109,10 @@ await tick(live);
 assert.equal(sent.length, 2);
 assert.match(sent[1].text, /Приём открыт/);
 for (const message of sent) {
+  assert.match(
+    message.text,
+    /бесплатный лот, следующие 5 — лот со скидкой 50%/,
+  );
   assert.match(message.text, /Участвовать/);
   assert.match(message.text, /Заявка принята/);
 }

@@ -302,10 +302,10 @@ function Page() {
           <h2 className="drawCategory">{category} · Только для девушек</h2>
           <div className="pair awards">
             <div>
-              <b>01–05</b>Бесплатный старт
+              <b>01–05</b>Бесплатный лот
             </div>
             <div>
-              <b>06–10</b>Скидка 50%
+              <b>06–10</b>Лот со скидкой 50%
             </div>
           </div>
           <section className="action" aria-live="polite">
