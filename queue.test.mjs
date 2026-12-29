@@ -100,7 +100,8 @@ assert.equal(
   Date.parse("2027-01-01T00:00:00+05:00"),
 );
 db.exec("INSERT INTO draw_organizers(username) VALUES ('staff_a'),('staff_b')");
-assert.match((await send(97, "/start", now, "STAFF_A")).text, /организаторов/);
+assert.match((await send(97, "/start", now, "STAFF_A")).text, /включены/);
+await send(97, "/stop", now, "STAFF_A");
 await send(21, women);
 now = start;
 await tick(live);
@@ -111,6 +112,7 @@ for (const message of sent) {
   assert.match(message.text, /Участвовать/);
   assert.match(message.text, /Заявка принята/);
 }
+assert.match((await send(97, women, now, "STAFF_A")).text, /организаторов/);
 assert.match((await send(97, women, now, "renamed")).text, /организаторов/);
 assert.match((await send(98, women, now, "Staff_B")).text, /организаторов/);
 assert.match((await send(98, women, now, "")).text, /организаторов/);
