@@ -125,15 +125,9 @@ function Home() {
         <a className="wordmark" href="/">
           FIXIECRIT <em>2027</em>
         </a>
-        <a className="drawShortcut" href="/draw">
-          Розыгрыш ↗
-        </a>
         <nav>
           <a href="#rules">Регламент</a>
           <a href="#join">Участие</a>
-          <a className="drawNav" href="/draw">
-            Розыгрыш
-          </a>
           <a href="#sponsors">Спонсоры</a>
         </nav>
       </header>
@@ -157,6 +151,7 @@ function Home() {
             <br />
             Назарбаев Университета
           </p>
+          <p>Для зрителей вход свободный.</p>
           {info?.venue && <p>{info.venue}</p>}
           <Countdown />
           <div className="heroLinks">
@@ -296,30 +291,6 @@ function Home() {
               </EntryForm>
             </>
           )}
-        </section>
-        <section className="wide audience">
-          <div>
-            <h2>
-              Зрителям <em>вход свободный</em>
-            </h2>
-            <p>
-              Приходи поддержать гонщиков. Среди зрителей разыграем призы в день
-              гонки.
-            </p>
-            <a href="/spectators.webp" target="_blank" rel="noreferrer">
-              Афиша для зрителей ↗
-            </a>
-          </div>
-          <div>
-            <h2>
-              Розыгрыш <em>слотов</em>
-            </h2>
-            <p>
-              Первые пять участников стартуют бесплатно, следующие пять получат
-              скидку 50%.
-            </p>
-            <a href="/draw">Условия и результаты →</a>
-          </div>
         </section>
         <Sponsors />
       </main>

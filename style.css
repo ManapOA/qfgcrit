@@ -421,14 +421,12 @@ aside {
 }
 .hero h1,
 .event h2,
-aside strong,
-.audience h2 {
+aside strong {
   font: 900 clamp(24px, 3.6vw, 50px)/1.05 var(--headline);
   text-transform: uppercase;
   letter-spacing: -0.045em;
 }
-.hero em,
-.audience em {
+.hero em {
   display: block;
   color: var(--accent);
   font-style: normal;
@@ -468,15 +466,6 @@ aside strong {
 .rulesList li,
 .fees > div {
   border-bottom: 1px solid var(--edge);
-}
-.audience {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7%;
-}
-.audience p {
-  max-width: 410px;
-  margin: 15px 0;
 }
 .sponsorWall {
   aspect-ratio: 4.28;
@@ -518,8 +507,7 @@ aside strong {
     justify-content: flex-start;
     font-size: 13px;
   }
-  .hero,
-  .audience {
+  .hero {
     display: block;
   }
   .hero {
@@ -543,15 +531,9 @@ aside strong {
   aside {
     padding: 14px 16px;
   }
-  .audience div + div {
-    margin-top: 32px;
-  }
   .sponsorWall {
     margin: 0 0 18px;
   }
-}
-.drawShortcut {
-  display: none;
 }
 @media (max-width: 760px) {
   .raceHeader {
@@ -564,13 +546,6 @@ aside strong {
     justify-content: space-between;
     gap: 4px;
     font-size: clamp(11px, 3.3vw, 14px);
-  }
-  .drawNav {
-    display: none;
-  }
-  .raceHeader .drawShortcut {
-    display: block;
-    color: var(--accent);
   }
   .raceHeader .wordmark {
     font-size: clamp(15px, 4.6vw, 20px);
