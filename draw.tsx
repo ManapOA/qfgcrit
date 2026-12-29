@@ -327,7 +327,7 @@ function Page() {
                 {info.phase === "draft"
                   ? "Даты приёма объявим здесь."
                   : !info.starts
-                    ? "Время старта — сюрприз. Итоги — " +
+                    ? "Время старта будет объявлено в боте. Итоги — " +
                       date(info.ends) +
                       " по Астане."
                     : date(info.starts) + " — " + date(info.ends) + " · Астана"}

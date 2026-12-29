@@ -299,7 +299,9 @@ const scheduleText = (r: Round) => {
       hourCycle: "h23",
     });
   return (
-    "Точное время старта — сюрприз.\nИтоги — " + date(r.ends) + " по Астане."
+    "Время старта будет объявлено в боте.\nИтоги — " +
+    date(r.ends) +
+    " по Астане."
   );
 };
 const alertKeyboard = (enabled: boolean) => ({

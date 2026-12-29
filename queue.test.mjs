@@ -94,7 +94,7 @@ assert.equal(sent.length, 0);
 assert.equal((await list()).starts, undefined);
 assert.equal((await report(DB, await round(DB, "main"), true)).starts, start);
 const notice = await send(55, "Мой статус");
-assert.match(notice.text, /сюрприз/);
+assert.match(notice.text, /Время старта будет объявлено в боте/);
 assert.match(notice.text, /анонс всем.*\/start/);
 assert.doesNotMatch(notice.text, /30 декабря/);
 assert.match(notice.text, /Участвовать/);
