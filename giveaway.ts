@@ -1,4 +1,5 @@
 import {
+  startNotice,
   freeSlots,
   prizeSlots,
   category,
@@ -640,8 +641,10 @@ export async function telegram(
           ? scheduleText(r)
           : "Даты приёма ещё не объявлены.") +
         "\n\n" +
+        startNotice +
+        "\n\n" +
         (enabled
-          ? "🔔 Уведомления включены. Напомним о старте и сообщим о завершении."
+          ? "🔔 Уведомления включены."
           : "Нажми «Напомнить о старте», чтобы получать уведомления.") +
         "\n\nПодписка не даёт места в очереди.\n" +
         joinHelp(false),

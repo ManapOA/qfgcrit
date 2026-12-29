@@ -1,4 +1,10 @@
-import { freeSlots, prizeSlots, category, joinLabel } from "./drawRules";
+import {
+  startNotice,
+  freeSlots,
+  prizeSlots,
+  category,
+  joinLabel,
+} from "./drawRules";
 import { DrawGuide } from "./DrawGuide";
 import { api } from "./shared";
 import { Login } from "./Login";
@@ -368,7 +374,7 @@ function Page() {
                   ? "Приём открыт! Нажми «" +
                     joinLabel +
                     "» в чате с ботом, чтобы подать заявку."
-                  : "Нажми «Запустить» в Telegram. Бот напомнит о старте и сообщит об итогах. Подписка не занимает место в очереди."}
+                  : startNotice + " Подписка не даёт места в очереди."}
             </p>
           )}
           {admin && <Settings info={info} reload={load} />}
