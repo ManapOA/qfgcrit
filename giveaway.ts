@@ -1,3 +1,4 @@
+import { category, joinLabel, prizeSummary } from "./drawRules";
 import { equalSecret } from "./auth";
 import { raceStart } from "./raceInfo";
 type Env = {
@@ -115,7 +116,7 @@ export async function save(db: D1Database, b: Round | null) {
     .run();
   return !!res.meta.changes;
 }
-const joinLabel = "Участвовать";
+const headingText = "<b>FIXIECRIT 2027 · " + category + "</b>";
 const joinHelp = (open: boolean) =>
   (open ? "Нажми" : "Когда приём откроется, нажми") +
   " <b>«" +
@@ -140,7 +141,7 @@ const format = {
 function result(t: Ticket, test: boolean) {
   const pending = t.state === "waiting" && t.active <= 10;
   const url = site + "/results" + (test ? "#" + t.code : "");
-  const heading = "<b>FIXIECRIT 2027</b>" + (test ? " · Тест" : "") + "\n\n";
+  const heading = headingText + (test ? " · Тест" : "") + "\n\n";
   if (t.state === "no")
     return {
       ...format,
@@ -149,7 +150,7 @@ function result(t: Ticket, test: boolean) {
         "❌ Ты отказался от участия.\n\n" +
         (test
           ? "Тестовое место освобождено. Удалить тест — /delete."
-          : "Если в очереди есть участники, место перейдёт следующему."),
+          : "Если в очереди есть участницы, место перейдёт следующей."),
       reply_markup: resultsButton(url),
     };
   const answer =
@@ -270,7 +271,10 @@ export async function broadcast(env: Env) {
   const payload = {
     ...format,
     text:
-      "<b>FIXIECRIT 2027</b>\n\n" +
+      headingText +
+      "\n\n" +
+      prizeSummary +
+      "\n\n" +
       (closing
         ? "Приём завершён. Результаты уже на сайте."
         : state === "open"
@@ -419,7 +423,10 @@ export async function telegram(request: Request, env: Env) {
       .bind(uid)
       .first());
     return reply(
-      "<b>FIXIECRIT 2027</b>\n\n" +
+      headingText +
+        "\n\n" +
+        prizeSummary +
+        "\n\n" +
         (status === "scheduled"
           ? scheduleText(r)
           : "Даты приёма ещё не объявлены.") +
@@ -444,11 +451,7 @@ export async function telegram(request: Request, env: Env) {
       .bind(uid)
       .run();
   }
-  const join =
-    !!key ||
-    cmd === joinLabel ||
-    cmd.toLowerCase() === "участвую" ||
-    cmd === "/join";
+  const join = !!key || cmd === joinLabel;
   if (join && status === "open" && m.date * 1000 >= r.starts) {
     await db
       .prepare(
@@ -493,7 +496,7 @@ export async function telegram(request: Request, env: Env) {
   if (!t && test) return reply("Тестовая ссылка недоступна.");
   if (status === "open")
     return reply(
-      "<b>FIXIECRIT 2027</b>" +
+      headingText +
         (test ? " · Тест" : "") +
         "\n\n" +
         (t
@@ -502,12 +505,12 @@ export async function telegram(request: Request, env: Env) {
             (test
               ? "\nНажми «Завершить тест», чтобы увидеть результат."
               : "\nПосле закрытия приёма пришлём результат. Если получишь место, нажми «Я приду» в течение 15 минут.")
-          : "Приём открыт!\n\n" + joinHelp(true)),
+          : "Приём открыт!\n\n" + prizeSummary + "\n\n" + joinHelp(true)),
       keyboard(test, false, !t || test),
     );
   if (!t)
     return reply(
-      "<b>FIXIECRIT 2027</b>\n\nПриём завершён.",
+      headingText + "\n\nПриём завершён.",
       resultsButton(site + "/results"),
     );
   const out = result(t, test);

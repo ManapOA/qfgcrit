@@ -7,7 +7,10 @@ import { timingSafeEqual } from "node:crypto";
 webcrypto.subtle.timingSafeEqual = timingSafeEqual;
 registerHooks({
   resolve(s, c, next) {
-    return next(["./auth", "./raceInfo"].includes(s) ? s + ".ts" : s, c);
+    return next(
+      ["./auth", "./raceInfo", "./drawRules"].includes(s) ? s + ".ts" : s,
+      c,
+    );
   },
 });
 const { report, round, refresh, telegram, tick } =
@@ -85,7 +88,8 @@ assert.deepEqual(
   sent.map((m) => m.chat_id),
   [55],
 );
-await send(21, "Участвовать");
+const women = "Участвовать · Женская категория";
+await send(21, women);
 now = start;
 await tick(live);
 await tick(live);
@@ -96,13 +100,21 @@ for (const message of sent) {
   assert.match(message.text, /Заявка принята/);
 }
 now = openNow;
-await send(21, "Участвовать", start - 1000);
+await send(21, women, start - 1000);
+assert.equal(sent[1].reply_markup.keyboard[0][0], women);
+for (const cmd of [
+  "Участвую",
+  "Участвовать",
+  "/join",
+  "Участвовать · Мужская категория",
+])
+  assert.match((await send(21, cmd)).text, /Женская категория/);
 await send(21, "/start join");
 await send(1, "/start");
 assert.equal(db.prepare("select count(*) n from tickets").get().n, 0);
-assert.match((await send(1, "Участвую")).text, /Заявка принята/);
-for (let i = 1; i <= 13; i++) await send(i, "/join");
-await send(3, "/join");
+assert.match((await send(1, women)).text, /Заявка принята/);
+for (let i = 1; i <= 13; i++) await send(i, women);
+await send(3, women);
 assert.equal((await list()).rows, undefined);
 now = Date.parse("2027-01-03T00:00:00+05:00");
 sent.length = 0;

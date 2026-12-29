@@ -1,3 +1,4 @@
+import { category, joinLabel } from "./drawRules";
 import { DrawGuide } from "./DrawGuide";
 import { api } from "./shared";
 import { Login } from "./Login";
@@ -296,6 +297,7 @@ function Page() {
               )}
             </h1>
           </article>
+          <h2 className="drawCategory">{category} · Только для девушек</h2>
           <div className="pair awards">
             <div>
               <b>01–05</b>Бесплатный старт
@@ -329,7 +331,7 @@ function Page() {
                   (test ? "t" + test : "join")
                 }
               >
-                Участвовать
+                Участвовать в Telegram
               </a>
             )}
             {!admin && closed && (
@@ -351,7 +353,9 @@ function Page() {
               {closed
                 ? "Результаты опубликованы. Проверь сообщения бота. На подтверждение места даётся 15 минут."
                 : info.phase === "open"
-                  ? "Приём открыт! Нажми «Участвовать» в чате с ботом, чтобы получить место в очереди."
+                  ? "Приём открыт! Нажми «" +
+                    joinLabel +
+                    "» в чате с ботом, чтобы подать заявку."
                   : "Нажми «Запустить» в Telegram. Бот напомнит о старте и сообщит об итогах. Подписка не занимает место в очереди."}
             </p>
           )}
@@ -379,5 +383,9 @@ function Page() {
     </main>
   );
 }
-document.title = (results ? "Результаты" : "Розыгрыш") + " · FIXIECRIT 2027";
+document.title =
+  (results ? "Результаты" : "Розыгрыш") +
+  " · " +
+  category +
+  " · FIXIECRIT 2027";
 createRoot(document.getElementById("root")!).render(<Page />);

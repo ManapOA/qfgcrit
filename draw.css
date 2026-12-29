@@ -284,3 +284,10 @@ section h2,
   color: var(--ink);
   font-size: 15px;
 }
+
+.drawCategory {
+  font: 900 clamp(15px, 2vw, 22px)/1.35 var(--headline);
+  margin-top: 24px;
+  text-transform: uppercase;
+  color: var(--ink);
+}
